@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+
+User-agent: GPTBot
+Allow: /
+
+User-agent: CCBot
+Allow: /
+
+Sitemap: https://ais-pre-7eb4g3zmhtm5mpmv3bh27q-191163394843.europe-west2.run.app/sitemap.xml

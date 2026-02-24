@@ -1,0 +1,1 @@
+{"rules":{"webmcp":{"stats":{"visits":{".read":true,".write":true,".validate":"newData.isNumber() && newData.val() >= 0"},"scans":{".read":true,".write":true,".validate":"newData.isNumber() && newData.val() >= 0"}}}}}

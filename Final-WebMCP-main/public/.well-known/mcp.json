@@ -1,0 +1,1 @@
+{"schema_version":"1.0","name":"WebMCP Scanner","description":"Scan websites for AI readiness and WebMCP compliance.","capabilities":{"scan":{"description":"Scan a URL for AI compatibility.","endpoint":"/api/scan","method":"POST","input_schema":{"type":"object","properties":{"url":{"type":"string","format":"uri"}},"required":["url"]}}},"contact":{"url":"https://thehiflex.com"}}

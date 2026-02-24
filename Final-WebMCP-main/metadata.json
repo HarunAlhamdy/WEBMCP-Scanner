@@ -1,0 +1,5 @@
+{
+  "name": "WebMCP Scanner",
+  "description": "A production-ready scanner to assess website readiness for the WebMCP standard (AI Agent compatibility).",
+  "requestFramePermissions": []
+}
