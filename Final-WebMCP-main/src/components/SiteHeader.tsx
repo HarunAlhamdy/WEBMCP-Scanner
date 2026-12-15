@@ -4,6 +4,7 @@
  */
 
 import { useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { clsx } from 'clsx';
 import {
   BookOpen,
@@ -198,25 +199,38 @@ export function SiteHeader({
 }) {
   const [open, setOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
-  const drawerRef = useRef<HTMLDivElement>(null);
+  const overlayRef = useRef<HTMLDivElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
   const drawerId = useId();
 
   useEffect(() => {
     if (!open) return;
 
-    const bodyOverflow = document.body.style.overflow;
-    const rootOverflow = document.documentElement.style.overflow;
-    document.body.style.overflow = 'hidden';
-    document.documentElement.style.overflow = 'hidden';
+    const body = document.body;
+    const scrollY = window.scrollY;
+    const previous = {
+      position: body.style.position,
+      top: body.style.top,
+      left: body.style.left,
+      right: body.style.right,
+      width: body.style.width,
+      overflow: body.style.overflow,
+    };
+    body.style.position = 'fixed';
+    body.style.top = `-${scrollY}px`;
+    body.style.left = '0';
+    body.style.right = '0';
+    body.style.width = '100%';
+    body.style.overflow = 'hidden';
 
-    const drawer = drawerRef.current;
+    const overlay = overlayRef.current;
     const trigger = menuButtonRef.current;
     const focusable = () =>
-      drawer
-        ? [...drawer.querySelectorAll<HTMLElement>('a[href], button:not([disabled])')]
+      overlay
+        ? [...overlay.querySelectorAll<HTMLElement>('a[href], button:not([disabled])')]
         : [];
 
-    focusable()[0]?.focus();
+    closeButtonRef.current?.focus();
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
@@ -247,8 +261,13 @@ export function SiteHeader({
     media.addEventListener('change', onMedia);
 
     return () => {
-      document.body.style.overflow = bodyOverflow;
-      document.documentElement.style.overflow = rootOverflow;
+      body.style.position = previous.position;
+      body.style.top = previous.top;
+      body.style.left = previous.left;
+      body.style.right = previous.right;
+      body.style.width = previous.width;
+      body.style.overflow = previous.overflow;
+      window.scrollTo(0, scrollY);
       document.removeEventListener('keydown', onKeyDown);
       media.removeEventListener('change', onMedia);
       trigger?.focus();
@@ -291,22 +310,53 @@ export function SiteHeader({
         </button>
       </div>
 
-      {open && (
-        <div className="md:hidden fixed inset-0 top-14 z-30">
+      {open &&
+        createPortal(
+        <div
+          ref={overlayRef}
+          className="md:hidden fixed inset-0 z-[80] h-[100dvh] w-full"
+          style={{ height: '100dvh' }}
+        >
           <button
             type="button"
-            className="absolute inset-0 bg-zinc-900/40"
+            className="absolute inset-0 h-full w-full bg-zinc-900/40"
             aria-label="Close menu"
             onClick={() => setOpen(false)}
           />
           <div
-            ref={drawerRef}
             id={drawerId}
             role="dialog"
             aria-modal="true"
             aria-label="Site menu"
-            className="absolute top-0 right-0 bottom-0 w-[min(100%,20rem)] bg-white shadow-xl overflow-y-auto overscroll-contain"
+            className="absolute inset-y-0 right-0 flex h-full max-h-dvh w-[min(100%,20rem)] flex-col bg-white shadow-xl"
           >
+            <div className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-zinc-200 px-3">
+              <button
+                type="button"
+                onClick={() => chooseItem({ id: 'scan', label: 'Scan', Icon: Search, view: 'scan' })}
+                className={clsx('min-w-0 rounded-md', focusRing)}
+                aria-label="WebMCP home"
+              >
+                <img
+                  src={`${import.meta.env.BASE_URL}logo.png`}
+                  alt=""
+                  className="h-8 w-auto max-w-[9.5rem] object-contain object-left"
+                />
+              </button>
+              <button
+                ref={closeButtonRef}
+                type="button"
+                className={clsx(
+                  'inline-flex items-center justify-center h-11 w-11 rounded-md text-zinc-800 hover:bg-zinc-100',
+                  focusRing,
+                )}
+                aria-label="Close menu"
+                onClick={() => setOpen(false)}
+              >
+                <X className="w-6 h-6" />
+              </button>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
             <nav aria-label="Primary navigation" className="py-2">
               {PRIMARY.map((item) => (
                 <div key={item.id} className="contents">
@@ -322,9 +372,11 @@ export function SiteHeader({
                 </div>
               ))}
             </nav>
+            </div>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body,
+        )}
 
       <div className="hidden md:block mx-auto max-w-7xl px-3 sm:px-6 pt-2 pb-0">
         <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 min-[880px]:grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(0,1fr)] min-[880px]:gap-0">
