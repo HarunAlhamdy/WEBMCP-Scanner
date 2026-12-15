@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { useEffect, useId, useRef, useState } from 'react';
 import { clsx } from 'clsx';
 import {
   BookOpen,
@@ -11,11 +12,13 @@ import {
   Lightbulb,
   ListTodo,
   Mail,
+  Menu,
   Monitor,
   Search,
   Shield,
   Sparkles,
   Trophy,
+  X,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -53,8 +56,17 @@ const SECONDARY: NavItem[] = [
   { id: 'changelog', label: 'Changelog', Icon: ListTodo, view: 'changelog' },
 ];
 
+const EXTERNAL: NavItem[] = [
+  { id: 'aiskills', label: 'AiSkillsFinder', Icon: Sparkles, href: '/aiskillsfinder' },
+  { id: 'vibe', label: 'Vibe Survey', Icon: ClipboardList, href: '/vibecodesurvey/' },
+];
+
 const focusRing =
   'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#957fef]';
+
+function activateItem(item: NavItem, onNavigate: (view: SiteView) => void) {
+  if (item.view) onNavigate(item.view);
+}
 
 function PrimaryItem({
   item,
@@ -88,7 +100,7 @@ function PrimaryItem({
       className={className}
       aria-label={item.label}
       aria-current={active ? 'page' : undefined}
-      onClick={() => item.view && onNavigate(item.view)}
+      onClick={() => activateItem(item, onNavigate)}
     >
       {icon}
       {label}
@@ -128,10 +140,51 @@ function SecondaryItem({
       type="button"
       className={className}
       aria-current={active ? 'page' : undefined}
-      onClick={() => item.view && onNavigate(item.view)}
+      onClick={() => activateItem(item, onNavigate)}
     >
       {icon}
       {item.label}
+    </button>
+  );
+}
+
+function DrawerLink({
+  item,
+  active,
+  onChoose,
+}: {
+  item: NavItem;
+  active: boolean;
+  onChoose: (item: NavItem) => void;
+}) {
+  const className = clsx(
+    'flex w-full items-center gap-3 px-4 min-h-12 text-left text-base font-medium',
+    focusRing,
+    active ? 'bg-[#957fef]/10 text-[#712f79]' : 'text-zinc-800 hover:bg-zinc-50',
+  );
+  const content = (
+    <>
+      <item.Icon className="w-5 h-5 shrink-0 opacity-70" aria-hidden />
+      {item.label}
+    </>
+  );
+
+  if (item.href) {
+    return (
+      <a href={item.href} className={className} onClick={() => onChoose(item)}>
+        {content}
+      </a>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      className={className}
+      aria-current={active ? 'page' : undefined}
+      onClick={() => onChoose(item)}
+    >
+      {content}
     </button>
   );
 }
@@ -143,9 +196,137 @@ export function SiteHeader({
   view: SiteView;
   onNavigate: (view: SiteView) => void;
 }) {
+  const [open, setOpen] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const drawerRef = useRef<HTMLDivElement>(null);
+  const drawerId = useId();
+
+  useEffect(() => {
+    if (!open) return;
+
+    const bodyOverflow = document.body.style.overflow;
+    const rootOverflow = document.documentElement.style.overflow;
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
+
+    const drawer = drawerRef.current;
+    const trigger = menuButtonRef.current;
+    const focusable = () =>
+      drawer
+        ? [...drawer.querySelectorAll<HTMLElement>('a[href], button:not([disabled])')]
+        : [];
+
+    focusable()[0]?.focus();
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setOpen(false);
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const items = focusable();
+      if (items.length === 0) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    const media = window.matchMedia('(min-width: 768px)');
+    const onMedia = () => {
+      if (media.matches) setOpen(false);
+    };
+
+    document.addEventListener('keydown', onKeyDown);
+    media.addEventListener('change', onMedia);
+
+    return () => {
+      document.body.style.overflow = bodyOverflow;
+      document.documentElement.style.overflow = rootOverflow;
+      document.removeEventListener('keydown', onKeyDown);
+      media.removeEventListener('change', onMedia);
+      trigger?.focus();
+    };
+  }, [open]);
+
+  const chooseItem = (item: NavItem) => {
+    activateItem(item, onNavigate);
+    setOpen(false);
+  };
+
   return (
     <header className="sticky top-0 z-20 w-full bg-white border-b border-zinc-200 print:hidden">
-      <div className="mx-auto max-w-7xl px-3 sm:px-6 pt-2 pb-0">
+      <div className="md:hidden flex items-center justify-between gap-3 px-3 h-14">
+        <button
+          type="button"
+          onClick={() => onNavigate('scan')}
+          className={clsx('min-w-0 rounded-md', focusRing)}
+          aria-label="WebMCP home"
+        >
+          <img
+            src={`${import.meta.env.BASE_URL}logo.png`}
+            alt=""
+            className="h-8 w-auto max-w-[9.5rem] object-contain object-left"
+          />
+        </button>
+        <button
+          ref={menuButtonRef}
+          type="button"
+          className={clsx(
+            'inline-flex items-center justify-center h-11 w-11 rounded-md text-zinc-800 hover:bg-zinc-100',
+            focusRing,
+          )}
+          aria-expanded={open}
+          aria-controls={drawerId}
+          aria-label={open ? 'Close menu' : 'Open menu'}
+          onClick={() => setOpen((value) => !value)}
+        >
+          {open ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+        </button>
+      </div>
+
+      {open && (
+        <div className="md:hidden fixed inset-0 top-14 z-30">
+          <button
+            type="button"
+            className="absolute inset-0 bg-zinc-900/40"
+            aria-label="Close menu"
+            onClick={() => setOpen(false)}
+          />
+          <div
+            ref={drawerRef}
+            id={drawerId}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Site menu"
+            className="absolute top-0 right-0 bottom-0 w-[min(100%,20rem)] bg-white shadow-xl overflow-y-auto overscroll-contain"
+          >
+            <nav aria-label="Primary navigation" className="py-2">
+              {PRIMARY.map((item) => (
+                <div key={item.id} className="contents">
+                  <DrawerLink item={item} active={item.view === view} onChoose={chooseItem} />
+                </div>
+              ))}
+            </nav>
+            <div className="mx-4 border-t border-zinc-200" />
+            <nav aria-label="Secondary navigation" className="py-2">
+              {[...SECONDARY, ...EXTERNAL].map((item) => (
+                <div key={item.id} className="contents">
+                  <DrawerLink item={item} active={item.view === view} onChoose={chooseItem} />
+                </div>
+              ))}
+            </nav>
+          </div>
+        </div>
+      )}
+
+      <div className="hidden md:block mx-auto max-w-7xl px-3 sm:px-6 pt-2 pb-0">
         <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 min-[880px]:grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(0,1fr)] min-[880px]:gap-0">
           <button
             type="button"
@@ -193,16 +374,11 @@ export function SiteHeader({
             </div>
           ))}
           <span className="hidden sm:inline h-5 w-px bg-zinc-200 mx-0.5" aria-hidden="true" />
-          <SecondaryItem
-            item={{ id: 'aiskills', label: 'AiSkillsFinder', Icon: Sparkles, href: '/aiskillsfinder' }}
-            active={false}
-            onNavigate={onNavigate}
-          />
-          <SecondaryItem
-            item={{ id: 'vibe', label: 'Vibe Survey', Icon: ClipboardList, href: '/vibecodesurvey/' }}
-            active={false}
-            onNavigate={onNavigate}
-          />
+          {EXTERNAL.map((item) => (
+            <div key={item.id} className="contents">
+              <SecondaryItem item={item} active={false} onNavigate={onNavigate} />
+            </div>
+          ))}
         </nav>
       </div>
     </header>
