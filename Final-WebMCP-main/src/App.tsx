@@ -9,8 +9,8 @@ import { ResultsDashboard } from './components/ResultsDashboard';
 import { StatsCounter } from './components/StatsCounter';
 import { AboutPage } from './components/AboutPage';
 import { AdvertisersPanel, SHOW_ADVERTISERS } from './components/AdvertisersPanel';
-import { Sparkles, AlertTriangle, Search, BookOpen } from 'lucide-react';
-import { clsx } from 'clsx';
+import { Sparkles, AlertTriangle } from 'lucide-react';
+import { SiteHeader } from './components/SiteHeader';
 
 export default function App() {
   const [view, setView] = useState<'scan' | 'about'>('scan');
@@ -71,49 +71,17 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-white text-zinc-900 font-sans selection:bg-[#957fef]/30 relative flex flex-col md:flex-row">
+    <div className="min-h-screen bg-white text-zinc-900 font-sans selection:bg-[#957fef]/30 relative flex flex-col">
+      <SiteHeader view={view} onNavigate={setView} />
       <div className={`flex-1 min-w-0 ${SHOW_ADVERTISERS ? 'md:mr-[220px]' : ''}`}>
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6">
         <div className="max-w-6xl mx-auto">
-          {/* View Switch */}
-          <div className="flex justify-center mb-6 print:hidden">
-            <div className="bg-zinc-100 p-1 rounded-full inline-flex">
-              <button
-                type="button"
-                onClick={() => setView('scan')}
-                className={clsx(
-                  'flex items-center gap-2 px-4 sm:px-6 py-2 rounded-full text-sm font-medium transition-all',
-                  view === 'scan' ? 'bg-white text-zinc-900 shadow-sm' : 'text-zinc-500 hover:text-zinc-700'
-                )}
-              >
-                <Search className="w-4 h-4" />
-                Scan
-              </button>
-              <button
-                type="button"
-                onClick={() => setView('about')}
-                className={clsx(
-                  'flex items-center gap-2 px-4 sm:px-6 py-2 rounded-full text-sm font-medium transition-all',
-                  view === 'about' ? 'bg-white text-zinc-900 shadow-sm' : 'text-zinc-500 hover:text-zinc-700'
-                )}
-              >
-                <BookOpen className="w-4 h-4" />
-                About
-              </button>
-            </div>
-          </div>
-
           {view === 'about' ? (
             <AboutPage />
           ) : (
             <>
           {/* Header */}
           <div className="text-center mb-12 sm:mb-20 space-y-4 print:hidden">
-            <img
-              src={`${import.meta.env.BASE_URL}logo.png`}
-              alt="WebMCP"
-              className="h-12 sm:h-14 mx-auto mb-6 object-contain"
-            />
             <div className="flex flex-col sm:flex-row flex-wrap items-center justify-center gap-3 sm:gap-4 mb-8 sm:mb-12">
               <div className="inline-flex items-center justify-center p-2 bg-[#957fef]/10 rounded-full">
               <Sparkles className="w-4 h-4 sm:w-5 sm:h-5 text-[#957fef] mr-2" />
