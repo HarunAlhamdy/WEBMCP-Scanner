@@ -5,8 +5,43 @@ import { twMerge } from 'tailwind-merge';
 
 const LOAD_BAR_DURATION_MS = 7000; // Target fill time; snaps to 100% when scan completes
 
+/** Timed status lines so SMART (and other modes) feel like real work is happening. */
+const STATUS_BY_MODE: Record<'standard' | 'advanced' | 'smart', { atMs: number; text: string }[]> = {
+  standard: [
+    { atMs: 0, text: 'Fetching your page…' },
+    { atMs: 1200, text: 'Checking discovery files and structure…' },
+    { atMs: 2800, text: 'Scoring WebMCP readiness…' },
+  ],
+  advanced: [
+    { atMs: 0, text: 'Fetching your site…' },
+    { atMs: 1500, text: 'Crawling internal pages…' },
+    { atMs: 4000, text: 'Checking links and accessibility…' },
+    { atMs: 7000, text: 'Finishing the advanced report…' },
+  ],
+  smart: [
+    { atMs: 0, text: 'Working on it… fetching your site' },
+    { atMs: 2000, text: 'Going through pages and discovery files…' },
+    { atMs: 6000, text: 'Running readiness checks…' },
+    { atMs: 11000, text: 'Asking AI for concrete fix suggestions…' },
+    { atMs: 20000, text: 'Still cooking recommendations — almost there…' },
+    { atMs: 32000, text: 'Wrapping up your SMART report…' },
+  ],
+};
+
 function easeOutCubic(t: number): number {
   return 1 - Math.pow(1 - t, 3);
+}
+
+function statusForElapsed(
+  mode: 'standard' | 'advanced' | 'smart',
+  elapsedMs: number,
+): string {
+  const steps = STATUS_BY_MODE[mode];
+  let text = steps[0].text;
+  for (const step of steps) {
+    if (elapsedMs >= step.atMs) text = step.text;
+  }
+  return text;
 }
 
 interface ScannerFormProps {
@@ -24,27 +59,43 @@ export function ScannerForm({ onScan, isLoading, onDesktopClick }: ScannerFormPr
   const [authToken, setAuthToken] = useState('');
   const [privateScan, setPrivateScan] = useState(false);
   const [loadProgress, setLoadProgress] = useState(0);
+  const [loadStatus, setLoadStatus] = useState('');
   const loadStartRef = useRef<number | null>(null);
   const rafRef = useRef<number>(0);
+  const statusIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  // Longer bar for SMART so progress doesn't look stuck while AI runs.
+  const barDurationMs = mode === 'smart' ? 40_000 : mode === 'advanced' ? 12_000 : LOAD_BAR_DURATION_MS;
 
   useEffect(() => {
     if (isLoading) {
       loadStartRef.current = performance.now();
+      setLoadStatus(statusForElapsed(mode, 0));
       const tick = (now: number) => {
         const start = loadStartRef.current ?? now;
         const elapsed = now - start;
-        const t = Math.min(elapsed / LOAD_BAR_DURATION_MS, 1);
+        const t = Math.min(elapsed / barDurationMs, 1);
         setLoadProgress(easeOutCubic(t) * 95);
         if (t < 1) rafRef.current = requestAnimationFrame(tick);
       };
       rafRef.current = requestAnimationFrame(tick);
-      return () => cancelAnimationFrame(rafRef.current);
+      statusIntervalRef.current = setInterval(() => {
+        const start = loadStartRef.current ?? performance.now();
+        setLoadStatus(statusForElapsed(mode, performance.now() - start));
+      }, 400);
+      return () => {
+        cancelAnimationFrame(rafRef.current);
+        if (statusIntervalRef.current) clearInterval(statusIntervalRef.current);
+      };
     } else {
+      if (statusIntervalRef.current) clearInterval(statusIntervalRef.current);
       setLoadProgress(100);
-      const t = setTimeout(() => setLoadProgress(0), 400);
+      const t = setTimeout(() => {
+        setLoadProgress(0);
+        setLoadStatus('');
+      }, 400);
       return () => clearTimeout(t);
     }
-  }, [isLoading]);
+  }, [isLoading, mode, barDurationMs]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -295,7 +346,12 @@ export function ScannerForm({ onScan, isLoading, onDesktopClick }: ScannerFormPr
                 )}
               >
                 {isLoading ? (
-                  <Loader2 className="w-5 h-5 animate-spin" />
+                  <>
+                    <Loader2 className="w-5 h-5 animate-spin" />
+                    <span className="hidden sm:inline text-sm">
+                      {mode === 'smart' ? 'SMART…' : 'Scanning…'}
+                    </span>
+                  </>
                 ) : (
                   <>
                     {mode === 'smart' && <Sparkles className="w-4 h-4" />}
@@ -317,6 +373,21 @@ export function ScannerForm({ onScan, isLoading, onDesktopClick }: ScannerFormPr
                 </div>
               )}
             </div>
+            {isLoading && loadStatus && (
+              <p
+                className={twMerge(
+                  'mt-3 text-center text-sm font-medium animate-in fade-in duration-300',
+                  mode === 'smart'
+                    ? 'text-purple-700'
+                    : mode === 'advanced'
+                      ? 'text-zinc-700'
+                      : 'text-[#712f79]',
+                )}
+                aria-live="polite"
+              >
+                {loadStatus}
+              </p>
+            )}
           </div>
 
           {/* Private scan */}
