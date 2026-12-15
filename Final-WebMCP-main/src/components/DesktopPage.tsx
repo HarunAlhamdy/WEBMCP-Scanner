@@ -1,9 +1,9 @@
 /**
- * Desktop app install page — Windows MSI.
- * Free: GET /api/download-installer (when DESKTOP_FREE_DOWNLOAD is not "false" on the server).
- * Gumroad paid flow (?sale_id=) is paused — set GUMROAD_PAUSED to false to re-enable.
+ * Desktop app install page — Windows MSI + macOS zip.
+ * Free: GET /api/download-installer?platform=windows|mac
  */
 
+import { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   Monitor,
@@ -17,6 +17,7 @@ import {
   Cpu,
   Sparkles,
   Mail,
+  Apple,
 } from 'lucide-react';
 
 /** Gumroad checkout + sale_id downloads paused for now. */
@@ -34,16 +35,29 @@ const FREE_DOWNLOAD =
 
 const SHOW_DESKTOP_CTA = FREE_DOWNLOAD || (APP_AVAILABLE && !GUMROAD_PAUSED);
 
+type PlatformInfo = {
+  available: boolean;
+  platform: string;
+  downloadUrl: string;
+  fileName: string;
+  label: string;
+};
+
+type InstallersResponse = {
+  windows: PlatformInfo;
+  mac: PlatformInfo;
+};
+
 function getPaidDownloadUrl(): string | null {
   const params = new URLSearchParams(window.location.search);
   const saleId = params.get('sale_id')?.trim();
   if (!saleId) return null;
-  return `/api/download-installer?sale_id=${encodeURIComponent(saleId)}`;
+  return `/api/download-installer?platform=windows&sale_id=${encodeURIComponent(saleId)}`;
 }
 
 const FREE_FEATURES = [
   { title: 'Standard, Advanced & SMART', desc: 'Full desktop scanner — same modes as the web app, with higher local limits.' },
-  { title: 'Runs natively on Windows', desc: 'Windows 10/11 (64-bit). MSI installer — no store lock-in.' },
+  { title: 'Windows and macOS', desc: 'Native Flutter apps — MSI for Windows, zip/.app for Mac.' },
   { title: 'Free for everyone', desc: 'All features included — no account or license key required.' },
   { title: 'Scheduler & exports', desc: 'Recurring scans, history, PDF/JSON — built in.' },
 ];
@@ -56,9 +70,9 @@ const PAID_FEATURES = [
 ];
 
 const FREE_STEPS = [
-  { n: 1, title: 'Download the MSI', desc: 'One click — we serve a time-limited, rate-limited signed link.' },
-  { n: 2, title: 'Run the installer', desc: 'WebMCP_Scanner_Installer.msi — follow the Windows Installer wizard.' },
-  { n: 3, title: 'Open & scan', desc: 'Sign in to SMART with your own API key if you use AI recommendations.' },
+  { n: 1, title: 'Pick your OS', desc: 'Download the Windows MSI or the macOS zip from the buttons above.' },
+  { n: 2, title: 'Install', desc: 'Windows: run the MSI wizard. Mac: unzip, move WebMCP Scanner.app to Applications (right-click → Open the first time if unsigned).' },
+  { n: 3, title: 'Open & scan', desc: 'Use Standard, Advanced, or SMART locally — no browser quotas.' },
 ];
 
 const PAID_STEPS = [
@@ -84,10 +98,45 @@ const item = {
 
 const viewportOnce = { once: true, margin: '-48px' as const };
 
+const DEFAULT_INSTALLERS: InstallersResponse = {
+  windows: {
+    available: true,
+    platform: 'windows',
+    downloadUrl: '/api/download-installer?platform=windows',
+    fileName: 'WebMCP_Scanner_Installer.msi',
+    label: 'Windows 10/11 (64-bit)',
+  },
+  mac: {
+    available: false,
+    platform: 'mac',
+    downloadUrl: '/api/download-installer?platform=mac',
+    fileName: 'WebMCP_Scanner_macOS.zip',
+    label: 'macOS 12+ (Apple Silicon & Intel)',
+  },
+};
+
 export function DesktopPage() {
   const paidDownloadHref = typeof window !== 'undefined' ? getPaidDownloadUrl() : null;
   const features = FREE_DOWNLOAD ? FREE_FEATURES : PAID_FEATURES;
   const steps = FREE_DOWNLOAD ? FREE_STEPS : PAID_STEPS;
+  const [installers, setInstallers] = useState<InstallersResponse>(DEFAULT_INSTALLERS);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch('/api/desktop-installers', { credentials: 'omit' });
+        if (!res.ok) return;
+        const data = (await res.json()) as InstallersResponse;
+        if (!cancelled && data?.windows && data?.mac) setInstallers(data);
+      } catch {
+        /* keep defaults */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   return (
     <div className="min-h-screen relative bg-white text-zinc-900">
@@ -116,7 +165,7 @@ export function DesktopPage() {
             {FREE_DOWNLOAD ? (
               <>
                 <Download className="w-3.5 h-3.5 text-[#957fef]" />
-                Free for Windows
+                Free for Windows &amp; Mac
               </>
             ) : (
               <>
@@ -153,14 +202,14 @@ export function DesktopPage() {
               <>
                 WebMCP Scanner{' '}
                 <span className="bg-gradient-to-r from-[#957fef] via-[#712f79] to-[#307351] bg-clip-text text-transparent">
-                  — free for Windows
+                  — free for Windows &amp; Mac
                 </span>
               </>
             ) : (
               <>
                 Install WebMCP Scanner{' '}
                 <span className="bg-gradient-to-r from-[#957fef] via-[#712f79] to-[#307351] bg-clip-text text-transparent">
-                  for Windows
+                  for desktop
                 </span>
               </>
             )}
@@ -189,8 +238,8 @@ export function DesktopPage() {
             {(FREE_DOWNLOAD
               ? [
                   { Icon: Download, text: 'Free download', accent: 'text-[#307351]' },
-                  { Icon: Lock, text: 'Rate-limited & signed URLs', accent: 'text-[#957fef]' },
-                  { Icon: Clock, text: 'Links expire in 1 hour', accent: 'text-zinc-400' },
+                  { Icon: Lock, text: 'Rate-limited downloads', accent: 'text-[#957fef]' },
+                  { Icon: Clock, text: 'Windows + macOS', accent: 'text-zinc-400' },
                 ]
               : [
                   { Icon: Shield, text: 'Gumroad-verified downloads', accent: 'text-[#307351]' },
@@ -229,8 +278,10 @@ export function DesktopPage() {
                 FREE_DOWNLOAD ? (
                   <>
                     <div className="mb-8">
-                      <p className="text-2xl sm:text-3xl font-bold text-zinc-900">Download the installer</p>
-                      <p className="text-sm text-zinc-500 mt-1">WebMCP_Scanner_Installer.msi · Windows 10/11 (64-bit)</p>
+                      <p className="text-2xl sm:text-3xl font-bold text-zinc-900">Download for your OS</p>
+                      <p className="text-sm text-zinc-500 mt-1">
+                        Windows MSI · macOS zip (.app) — free, no account required
+                      </p>
                     </div>
 
                     <ul className="space-y-3 mb-10">
@@ -258,32 +309,68 @@ export function DesktopPage() {
                       ))}
                     </ul>
 
-                    <div className="flex flex-col sm:flex-row gap-3">
+                    <div className="grid sm:grid-cols-2 gap-3">
                       <motion.a
-                        href="/api/download-installer"
-                        className="group inline-flex flex-1 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#957fef] to-[#712f79] px-6 py-4 text-base font-semibold text-white shadow-lg shadow-[#957fef]/25"
-                        whileHover={{ scale: 1.02, boxShadow: '0 20px 40px -12px rgba(149, 127, 239, 0.45)' }}
-                        whileTap={{ scale: 0.98 }}
+                        href={installers.windows.downloadUrl}
+                        className={`group inline-flex flex-col items-start gap-2 rounded-2xl px-5 py-4 text-left shadow-lg ${
+                          installers.windows.available
+                            ? 'bg-gradient-to-r from-[#957fef] to-[#712f79] text-white shadow-[#957fef]/25'
+                            : 'bg-zinc-100 text-zinc-400 cursor-not-allowed pointer-events-none'
+                        }`}
+                        whileHover={installers.windows.available ? { scale: 1.02 } : undefined}
+                        whileTap={installers.windows.available ? { scale: 0.98 } : undefined}
                         transition={{ type: 'spring', stiffness: 450, damping: 28 }}
+                        aria-disabled={!installers.windows.available}
                       >
-                        <Download className="w-5 h-5 transition-transform group-hover:translate-y-0.5" />
-                        Download
+                        <span className="inline-flex items-center gap-2 text-base font-semibold">
+                          <Monitor className="w-5 h-5" />
+                          Download for Windows
+                        </span>
+                        <span className={`text-xs ${installers.windows.available ? 'text-white/80' : 'text-zinc-400'}`}>
+                          {installers.windows.fileName} · {installers.windows.label}
+                        </span>
                       </motion.a>
+
                       <motion.a
-                        href={SUPPORT_EMAIL}
-                        className="inline-flex flex-1 items-center justify-center gap-2 rounded-2xl border border-zinc-200 bg-white px-6 py-4 text-base font-semibold text-zinc-700"
-                        whileHover={{ scale: 1.01, backgroundColor: 'rgb(250 250 250)' }}
-                        whileTap={{ scale: 0.99 }}
-                        transition={{ type: 'spring', stiffness: 500, damping: 35 }}
+                        href={installers.mac.available ? installers.mac.downloadUrl : undefined}
+                        className={`group inline-flex flex-col items-start gap-2 rounded-2xl px-5 py-4 text-left border ${
+                          installers.mac.available
+                            ? 'border-zinc-200 bg-zinc-900 text-white shadow-lg shadow-zinc-900/20'
+                            : 'border-zinc-200 bg-white text-zinc-400'
+                        }`}
+                        whileHover={installers.mac.available ? { scale: 1.02 } : undefined}
+                        whileTap={installers.mac.available ? { scale: 0.98 } : undefined}
+                        transition={{ type: 'spring', stiffness: 450, damping: 28 }}
+                        aria-disabled={!installers.mac.available}
+                        onClick={(e) => {
+                          if (!installers.mac.available) e.preventDefault();
+                        }}
                       >
-                        Contact support
-                        <Mail className="w-4 h-4" />
+                        <span className="inline-flex items-center gap-2 text-base font-semibold">
+                          <Apple className="w-5 h-5" />
+                          {installers.mac.available ? 'Download for Mac' : 'Mac build uploading…'}
+                        </span>
+                        <span className={`text-xs ${installers.mac.available ? 'text-white/75' : 'text-zinc-400'}`}>
+                          {installers.mac.available
+                            ? `${installers.mac.fileName} · ${installers.mac.label}`
+                            : 'CI packages the macOS zip — refresh this page shortly'}
+                        </span>
                       </motion.a>
                     </div>
 
+                    <motion.a
+                      href={SUPPORT_EMAIL}
+                      className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-zinc-200 bg-white px-6 py-3 text-sm font-semibold text-zinc-700"
+                      whileHover={{ scale: 1.01, backgroundColor: 'rgb(250 250 250)' }}
+                      whileTap={{ scale: 0.99 }}
+                    >
+                      Contact support
+                      <Mail className="w-4 h-4" />
+                    </motion.a>
+
                     <p className="mt-4 text-xs text-zinc-500">
-                      If nothing happens, allow downloads for this site or open the link in a new tab. The file is served over a
-                      short-lived signed URL to reduce abuse.
+                      macOS tip: first launch may require Right-click → Open if Gatekeeper warns (unsigned CI build).
+                      Windows: run the MSI and follow the wizard.
                     </p>
                   </>
                 ) : (
@@ -411,12 +498,12 @@ export function DesktopPage() {
               </h2>
               <ul className="space-y-3 text-sm text-zinc-700">
                 <li className="flex justify-between gap-2 border-b border-zinc-100 pb-2">
-                  <span className="text-zinc-500">OS</span>
-                  <span className="font-medium text-right">Windows 10 / 11 (64-bit)</span>
+                  <span className="text-zinc-500">Windows</span>
+                  <span className="font-medium text-right">10 / 11 (64-bit) · MSI</span>
                 </li>
                 <li className="flex justify-between gap-2 border-b border-zinc-100 pb-2">
-                  <span className="text-zinc-500">Installer</span>
-                  <span className="font-medium text-right">MSI (Windows Installer)</span>
+                  <span className="text-zinc-500">macOS</span>
+                  <span className="font-medium text-right">12+ · Apple Silicon &amp; Intel</span>
                 </li>
                 <li className="flex justify-between gap-2">
                   <span className="text-zinc-500">Network</span>
@@ -434,11 +521,11 @@ export function DesktopPage() {
             >
               <h2 className="font-semibold text-zinc-900 mb-2 flex items-center gap-2">
                 <Shield className="w-4 h-4 text-[#957fef]" />
-                {FREE_DOWNLOAD ? 'Why signed links?' : 'Why we verify every download'}
+                {FREE_DOWNLOAD ? 'Why rate-limited downloads?' : 'Why we verify every download'}
               </h2>
               <p className="text-sm text-zinc-600 leading-relaxed">
                 {FREE_DOWNLOAD
-                  ? 'We still rate-limit by IP and use short-lived signed URLs so bots can’t hammer your bandwidth or hotlink the installer.'
+                  ? 'We rate-limit by IP so bots can’t hammer bandwidth or hotlink the installers.'
                   : 'We confirm your purchase with Gumroad before generating a time-limited link. That cuts down on hotlinking, bots, and abuse — so the product stays fair for paying customers.'}
               </p>
             </motion.div>
@@ -496,8 +583,8 @@ export function DesktopPage() {
           >
             <h2 className="text-lg font-bold text-zinc-900 mb-6 text-center">Web vs desktop</h2>
             <p className="text-center text-sm text-zinc-500 mb-6 max-w-xl mx-auto">
-              The free web scanner includes Standard, Advanced, and SMART. The Windows app adds offline-friendly workflows,
-              benchmarking, exports, and automation.
+              The free web scanner includes Standard, Advanced, and SMART. The desktop apps add offline-friendly workflows,
+              benchmarking, exports, and automation on Windows and Mac.
             </p>
             <div className="overflow-x-auto">
               <table className="w-full text-sm min-w-[340px]">
@@ -519,6 +606,7 @@ export function DesktopPage() {
                     ['SMART & full-scan history saved locally', '—', '✓'],
                     ['Folder / file & API-spec scanning', '—', '✓'],
                     ['Higher local scan limits (no browser caps)', '—', '✓'],
+                    ['Windows + macOS native apps', '—', '✓'],
                   ].map(([a, b, c], row) => (
                     <motion.tr
                       key={String(a)}

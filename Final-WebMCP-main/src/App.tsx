@@ -56,8 +56,8 @@ const VIEW_META: Record<SiteView, { title: string; description: string }> = {
     description: 'WebMCP explained: browser standard for AI agents. WebMCP vs MCP, Chrome 146, how to make your site AI-ready for ChatGPT, Claude, Perplexity. Free scanner.',
   },
   desktop: {
-    title: 'WebMCP Scanner for Windows | Free Desktop App',
-    description: 'Download WebMCP Scanner for Windows free. Native app with Standard, Advanced, and SMART scan modes, scheduler, and exports.',
+    title: 'WebMCP Scanner for Windows & Mac | Free Desktop App',
+    description: 'Download WebMCP Scanner free for Windows and macOS. Native app with Standard, Advanced, and SMART scan modes, scheduler, and exports.',
   },
 };
 
@@ -485,7 +485,7 @@ export default function App() {
           {results.length > 0 && (
             <div className="mb-8 max-w-4xl mx-auto p-4 bg-[#957fef]/10 border border-[#957fef]/20 rounded-xl">
               <p className="text-zinc-700 text-center mb-2">
-                <strong>Get the desktop app</strong> for Advanced + SMART scans, scheduling, and more — free for Windows.
+                <strong>Get the desktop app</strong> for Advanced + SMART scans, scheduling, and more — free for Windows & Mac.
               </p>
               <div className="flex justify-center">
                 <button

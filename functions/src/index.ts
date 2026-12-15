@@ -952,7 +952,7 @@ async function checkAiSeo(baseUrl: string, html: string, authToken?: string): Pr
 }
 
 const GEMINI_TIMEOUT_MS = 45_000;
-const GEMINI_ATTEMPT_TIMEOUT_MS = 18_000;
+const GEMINI_ATTEMPT_TIMEOUT_MS = 25_000;
 const HIKAYAT_GEMINI_TIMEOUT_MS = 90_000;
 const HIKAYAT_RATE_LIMIT_PATH = 'hikayat/ratelimit';
 const HIKAYAT_RATE_LIMIT_MAX = 10;
@@ -1254,16 +1254,15 @@ async function generateSmartRecommendations(
 ): Promise<{ recommendations: SmartRecommendation[]; meta: SmartMeta }> {
   const startedAt = Date.now();
   const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    return { recommendations: [], meta: { status: 'no_api_key', durationMs: Date.now() - startedAt } };
-  }
+  // AI Studio prepaid keys burn out; SMART prefers Vertex (GCP billing) Flash-Lite.
+  const allowGeminiApi = process.env.SMART_USE_GEMINI_API === 'true';
 
   const failingChecks = checks.filter((c) => c.status === 'fail' || c.status === 'warn');
   if (failingChecks.length === 0) {
     return { recommendations: [], meta: { status: 'no_failing_checks', durationMs: Date.now() - startedAt } };
   }
 
-  const htmlSnippet = html.slice(0, 8000);
+  const htmlSnippet = html.slice(0, 6000);
   const checksSummary = failingChecks.map((c) => `- ${c.id}: ${c.status} - ${c.details || ''} - ${c.recommendation || ''}`).join('\n');
 
   const prompt = `You are a web quality analyst. Given this HTML snippet (truncated), check results, and URL, produce a JSON array of personalized improvement suggestions.
@@ -1273,7 +1272,7 @@ URL: ${url}
 Failing/warning checks:
 ${checksSummary}
 
-HTML snippet (first ~8k chars):
+HTML snippet (first ~6k chars):
 ${htmlSnippet}
 
 Return ONLY a valid JSON array. Each object must have: checkId (string), section (string, e.g. "head", "body"), issue (string), suggestedFix (string, concrete code or steps), priority ("high"|"medium"|"low").
@@ -1291,35 +1290,32 @@ Focus on concrete code-level fixes. Limit to 5 items. Example:
 
   const backends: { label: string; ai: GoogleGenAI; model: string }[] = [];
   if (useVertex) {
-    // Prefer widely available Vertex models; new projects often lack gemini-2.5 in us-central1.
-    backends.push(
-      {
-        label: `vertex:${projectId}:us-central1:gemini-2.0-flash-001`,
+    // Cheapest first on Vertex (GCP billing). Prefer current Flash-Lite IDs —
+    // older 2.x lite often 404s on projects without prior usage of those models.
+    const vertexModels: { location: string; model: string }[] = [
+      { location: 'global', model: 'gemini-3.1-flash-lite' },
+      { location: 'global', model: 'gemini-3.5-flash-lite' },
+      { location: 'global', model: 'gemini-2.5-flash' },
+    ];
+    for (const m of vertexModels) {
+      backends.push({
+        label: `vertex:${projectId}:${m.location}:${m.model}`,
         ai: new GoogleGenAI({
           vertexai: true,
           project: projectId,
-          location: 'us-central1',
+          location: m.location,
           httpOptions: attemptHttpOptions,
         }),
-        model: 'gemini-2.0-flash-001',
-      },
-      {
-        label: `vertex:${projectId}:global:gemini-2.5-flash`,
-        ai: new GoogleGenAI({
-          vertexai: true,
-          project: projectId,
-          location: 'global',
-          httpOptions: attemptHttpOptions,
-        }),
-        model: 'gemini-2.5-flash',
-      },
-    );
+        model: m.model,
+      });
+    }
   }
-  if (apiKey) {
+  // Opt-in only: Gemini Developer API uses AI Studio prepaid credits and often 402s.
+  if (allowGeminiApi && apiKey) {
     backends.push({
-      label: 'gemini-api:gemini-2.0-flash',
+      label: 'gemini-api:gemini-3.1-flash-lite',
       ai: new GoogleGenAI({ apiKey, httpOptions: attemptHttpOptions }),
-      model: 'gemini-2.0-flash',
+      model: 'gemini-3.1-flash-lite',
     });
   }
 
@@ -1328,7 +1324,7 @@ Focus on concrete code-level fixes. Limit to 5 items. Example:
       recommendations: [],
       meta: {
         status: 'gemini_error',
-        detail: 'No AI backend configured (enable Vertex AI or set GEMINI_API_KEY).',
+        detail: 'No AI backend configured (enable Vertex AI, or set SMART_USE_GEMINI_API=true with GEMINI_API_KEY).',
         durationMs: Date.now() - startedAt,
       },
     };
@@ -1373,34 +1369,44 @@ Focus on concrete code-level fixes. Limit to 5 items. Example:
   };
 
   const errors: string[] = [];
+  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
   for (const backend of backends) {
-    try {
-      const response = await backend.ai.models.generateContent({
-        model: backend.model,
-        contents: prompt,
-      });
-      const text = (response as { text?: string }).text;
-      if (!text || typeof text !== 'string') {
-        errors.push(`${backend.label}: empty_text`);
-        continue;
+    let lastDetail = '';
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const response = await backend.ai.models.generateContent({
+          model: backend.model,
+          contents: prompt,
+        });
+        const text = (response as { text?: string }).text;
+        if (!text || typeof text !== 'string') {
+          lastDetail = 'empty_text';
+          break;
+        }
+        const out = parseRecommendations(text);
+        if (!out) {
+          lastDetail = 'invalid_json';
+          break;
+        }
+        return {
+          recommendations: out,
+          meta: {
+            status: 'ok',
+            detail: backend.label,
+            durationMs: Date.now() - startedAt,
+          },
+        };
+      } catch (e) {
+        lastDetail = e instanceof Error ? e.message : String(e);
+        const retryable = /RESOURCE_EXHAUSTED|429|DEADLINE_EXCEEDED|504|UNAVAILABLE|503/i.test(lastDetail);
+        if (retryable && attempt === 0) {
+          await sleep(1200);
+          continue;
+        }
+        break;
       }
-      const out = parseRecommendations(text);
-      if (!out) {
-        errors.push(`${backend.label}: invalid_json`);
-        continue;
-      }
-      return {
-        recommendations: out,
-        meta: {
-          status: 'ok',
-          detail: backend.label,
-          durationMs: Date.now() - startedAt,
-        },
-      };
-    } catch (e) {
-      const detail = e instanceof Error ? e.message : String(e);
-      errors.push(`${backend.label}: ${detail.slice(0, 240)}`);
     }
+    if (lastDetail) errors.push(`${backend.label}: ${lastDetail.slice(0, 240)}`);
   }
 
   return {
@@ -1695,16 +1701,76 @@ export const api = functions
       return;
     }
 
-    // GET /api/download-installer?sale_id=XXX - verify Gumroad sale, redirect to signed URL
+    // GET /api/desktop-installers — availability for Windows + macOS download buttons
+    if ((path.endsWith('/desktop-installers') || path === '/desktop-installers') && req.method === 'GET') {
+      try {
+        const bucketId =
+          process.env.DESKTOP_STORAGE_BUCKET?.trim() ||
+          process.env.GCLOUD_STORAGE_BUCKET?.trim();
+        const bucket = bucketId ? getStorage().bucket(bucketId) : getStorage().bucket();
+        const winPath =
+          process.env.DESKTOP_INSTALLER_PATH || 'installers/WebMCP_Scanner_Installer.msi';
+        const macPath =
+          process.env.DESKTOP_MAC_INSTALLER_PATH || 'installers/WebMCP_Scanner_macOS.zip';
+        const macGithubFallback =
+          process.env.DESKTOP_MAC_GITHUB_DOWNLOAD_URL ||
+          'https://github.com/potatowater-dev/WebMCP-Scanner-Desktop/releases/download/macos-preview/WebMCP_Scanner_macOS.zip';
+        const [[winExists], [macExists]] = await Promise.all([
+          bucket.file(winPath).exists(),
+          bucket.file(macPath).exists(),
+        ]);
+        let macGithubOk = process.env.DESKTOP_MAC_ALLOW_GITHUB_FALLBACK === 'true';
+        if (!macExists && !macGithubOk) {
+          try {
+            const head = await fetch(macGithubFallback, { method: 'HEAD', redirect: 'follow' });
+            macGithubOk = head.ok;
+          } catch {
+            macGithubOk = false;
+          }
+        }
+        const macAvailable = !!macExists || macGithubOk;
+        res.set('Cache-Control', 'public, max-age=60');
+        res.json({
+          windows: {
+            available: !!winExists,
+            platform: 'windows',
+            downloadUrl: '/api/download-installer?platform=windows',
+            fileName: process.env.DESKTOP_INSTALLER_DOWNLOAD_NAME || 'WebMCP_Scanner_Installer.msi',
+            label: 'Windows 10/11 (64-bit)',
+          },
+          mac: {
+            available: macAvailable,
+            platform: 'mac',
+            downloadUrl: macExists
+              ? '/api/download-installer?platform=mac'
+              : macGithubFallback,
+            fileName: process.env.DESKTOP_MAC_INSTALLER_DOWNLOAD_NAME || 'WebMCP_Scanner_macOS.zip',
+            label: 'macOS 12+ (Apple Silicon & Intel)',
+          },
+        });
+      } catch (e) {
+        console.error('desktop-installers error:', e);
+        res.status(500).json({ error: 'Failed to check installer availability' });
+      }
+      return;
+    }
+
+    // GET /api/download-installer?platform=windows|mac&sale_id=XXX
     if ((path.endsWith('/download-installer') || path === '/download-installer') && req.method === 'GET') {
       const rawUrl = req.url || (req as { originalUrl?: string }).originalUrl || '';
       const params = rawUrl.includes('?') ? new URLSearchParams(rawUrl.split('?')[1]) : new URLSearchParams();
       const saleId = params.get('sale_id')?.trim();
+      const platformRaw = (params.get('platform') || 'windows').trim().toLowerCase();
+      const platform = platformRaw === 'mac' || platformRaw === 'macos' || platformRaw === 'osx' ? 'mac' : 'windows';
       const gumroadToken = process.env.GUMROAD_ACCESS_TOKEN;
       const storagePath =
-        process.env.DESKTOP_INSTALLER_PATH || 'installers/WebMCP_Scanner_Installer.msi';
+        platform === 'mac'
+          ? process.env.DESKTOP_MAC_INSTALLER_PATH || 'installers/WebMCP_Scanner_macOS.zip'
+          : process.env.DESKTOP_INSTALLER_PATH || 'installers/WebMCP_Scanner_Installer.msi';
       const downloadFileName =
-        process.env.DESKTOP_INSTALLER_DOWNLOAD_NAME || 'WebMCP_Scanner_Installer.msi';
+        platform === 'mac'
+          ? process.env.DESKTOP_MAC_INSTALLER_DOWNLOAD_NAME || 'WebMCP_Scanner_macOS.zip'
+          : process.env.DESKTOP_INSTALLER_DOWNLOAD_NAME || 'WebMCP_Scanner_Installer.msi';
 
       const dlIp = getClientIp(req);
       const ipOk = await checkDownloadIpBurstLimit(dlIp);
@@ -1715,7 +1781,7 @@ export const api = functions
         return;
       }
 
-      // Free MSI: no Gumroad. Set DESKTOP_FREE_DOWNLOAD=false to require purchase flow only.
+      // Free installers: no Gumroad. Set DESKTOP_FREE_DOWNLOAD=false to require purchase flow only.
       const freeDownload = process.env.DESKTOP_FREE_DOWNLOAD !== 'false';
 
       // Stream from Storage (avoids V4 signed URL + IAM signBlob issues on Cloud Functions).
@@ -1730,7 +1796,9 @@ export const api = functions
           console.error(`Installer missing: gs://${bucket.name}/${storagePath}`);
           res.status(503).json({
             error:
-              'Installer file is not on the server yet. Upload it to Firebase Storage at the path configured as DESKTOP_INSTALLER_PATH (default: installers/WebMCP_Scanner_Installer.msi), then try again.',
+              platform === 'mac'
+                ? 'macOS build is not on the server yet. Check back shortly — CI is packaging WebMCP_Scanner_macOS.zip.'
+                : 'Installer file is not on the server yet. Upload it to Firebase Storage at the path configured as DESKTOP_INSTALLER_PATH (default: installers/WebMCP_Scanner_Installer.msi), then try again.',
           });
           return;
         }
