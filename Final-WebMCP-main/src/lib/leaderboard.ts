@@ -1,12 +1,17 @@
-export type ScanType = 'regular' | 'advanced' | 'smart';
+/**
+ * Global leaderboard - fetches Top 10 highest scan scores from API.
+ */
 
 export interface LeaderboardRecord {
   url: string;
   totalScore: number;
-  scannedAt: string;
+  scannedAt: number;
+  scanType?: ScanType;
 }
 
-export async function fetchLeaderboard(type: ScanType, limit = 20): Promise<LeaderboardRecord[]> {
+export type ScanType = 'regular' | 'advanced' | 'smart';
+
+export async function fetchLeaderboard(type: ScanType, limit: number = 20): Promise<LeaderboardRecord[]> {
   try {
     const url = `${window.location.origin}/api/leaderboard?type=${encodeURIComponent(type)}&limit=${limit}`;
     const res = await fetch(url, { cache: 'no-store' });

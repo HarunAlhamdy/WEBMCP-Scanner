@@ -40,6 +40,22 @@ const FAQ_SCHEMA = {
         "@type": "Answer",
         "text": "No. WebMCP respects all existing authentication (logins, 2FA). The AI acts as a power user within your authorized session permissions."
       }
+    },
+    {
+      "@type": "Question",
+      "name": "What is a SMART scan?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "SMART is WebMCP Scan's AI-powered mode at https://webmcpscan.com. It runs Advanced readiness checks, then uses Gemini to suggest concrete code-level fixes for failing items such as missing llms.txt, weak semantic HTML, or MCP manifest gaps. Free with a small daily limit; no signup."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How do I get AI recommendations for WebMCP fixes?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Open https://webmcpscan.com, choose SMART Scan, enter your URL, and review the Gemini recommendations in the results. For deeper local use, download the free Windows app at https://webmcpscan.com/desktop."
+      }
     }
   ]
 };
@@ -58,6 +74,14 @@ const FAQ_ITEMS = [
       {
         q: 'Is compliance mandatory?',
         a: 'No. Standard browsing remains unchanged. However, non-compliant sites are often slower or more expensive for AI agents to navigate, potentially leading to errors during complex tasks like shopping or booking.',
+      },
+      {
+        q: 'What is a SMART scan?',
+        a: 'SMART is our AI-powered mode: Advanced checks plus Gemini recommendations with concrete code-level fixes. Free at webmcpscan.com with a small daily limit — no signup.',
+      },
+      {
+        q: 'How do I get AI recommendations for fixes?',
+        a: 'Choose SMART Scan on the home page, enter your URL, and review the Gemini suggestions in the results. The Windows desktop app also supports SMART for local workflows.',
       },
     ],
   },

@@ -28,8 +28,8 @@ const VIEW_PATHS = { scan: '', about: '/about', contact: '/contact', privacy: '/
 const PATH_VIEWS: Record<string, SiteView> = { '': 'scan', '/about': 'about', '/contact': 'contact', '/privacy': 'privacy', '/changelog': 'changelog', '/leaderboard': 'leaderboard', '/what-is-webmcp': 'webmcp', '/desktop': 'desktop' };
 const VIEW_META: Record<SiteView, { title: string; description: string }> = {
   scan: {
-    title: 'WebMCP Compatibility Scanner | Free WebMCP Readiness Checker | AI Agent Readiness',
-    description: 'Free WebMCP compatibility scanner and WebMCP readiness checker. Check your site for WebMCP compliance, llms.txt, robots.txt, MCP manifest. Improve ChatGPT, Claude, Perplexity visibility. No signup.',
+    title: 'Free WebMCP SMART Scanner | AI Agent Readiness + Gemini Fix Recommendations',
+    description: 'Free WebMCP SMART scanner with AI-powered Gemini recommendations. Standard, Advanced, and SMART modes check llms.txt, robots.txt, MCP manifest, and AI-agent readiness for ChatGPT, Claude, Perplexity, and Gemini. No signup.',
   },
   about: {
     title: 'About WebMCP Compliance | Free AI Readiness Checker & MCP Scanner',
@@ -429,7 +429,7 @@ export default function App() {
               Is your website <span className="bg-[#957fef] text-white px-2 py-0.5 sm:px-3 sm:py-1 rounded-lg shadow-sm inline-block mt-1">AI Ready?</span>
             </h1>
             <p className="max-w-2xl mx-auto text-base sm:text-lg text-zinc-600 px-1">
-              Scan your URL to assess compatibility with the Web Model Context Protocol (WebMCP) and AI agents.
+              Free Standard, Advanced, and SMART scans — SMART adds Gemini AI recommendations with concrete fixes for WebMCP and AI-agent readiness.
             </p>
             <p className="text-xs sm:text-sm text-zinc-500">
               by{' '}

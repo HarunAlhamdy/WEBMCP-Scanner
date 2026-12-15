@@ -1,56 +1,111 @@
 {
-  "spec": "webmcp/0.1",
-  "site": {
-    "name": "WebMCP Scan",
-    "version": "2026.02",
-    "description": "AI agent readiness scanner that evaluates websites for WebMCP compliance, tool registration, manifest presence, structured data, and agent accessibility.",
-    "authors": ["Zain Khan", "Harun"],
-    "contact": "https://www.linkedin.com/in/zainukhan/"
-  },
-  "pages": [
-    {
-      "url": "/",
-      "intents": ["scan_website", "check_readiness", "view_scan_results"]
-    },
-    {
-      "url": "/about",
-      "intents": ["learn_about_webmcp", "view_faq", "view_implementation_guide"]
-    },
-    {
-      "url": "/contact",
-      "intents": ["contact_creators", "advertising_inquiry"]
-    },
-    {
-      "url": "/changelog",
-      "intents": ["view_changelog", "check_version_history"]
-    },
-    {
-      "url": "/leaderboard",
-      "intents": ["view_top_scores", "compare_websites"]
-    }
-  ],
-  "tools": [
-    {
-      "name": "scan-website",
-      "description": "Evaluate a URL for WebMCP and AI agent readiness. Returns a structured score across tool registration, manifest presence, schema markup, and agent accessibility.",
-      "page": "/",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "url": { "type": "string", "description": "The website URL to scan for WebMCP readiness" }
-        },
-        "required": ["url"]
-      }
-    }
-  ],
-  "flows": [
-    {
-      "id": "full_readiness_audit",
-      "description": "Complete WebMCP readiness scan with detailed scoring and recommendations",
-      "steps": [
-        { "intent": "scan_website", "page": "/" },
-        { "intent": "view_scan_results", "page": "/" }
-      ]
-    }
-  ]
+    "spec":  "webmcp/0.1",
+    "site":  {
+                 "name":  "WebMCP Scan",
+                 "version":  "2026.02",
+                 "description":  "Free WebMCP SMART scanner with Standard, Advanced, and Gemini AI recommendation modes for AI-agent readiness.",
+                 "authors":  [
+                                 "Zain Khan",
+                                 "Harun"
+                             ],
+                 "contact":  "https://www.linkedin.com/in/zainukhan/"
+             },
+    "pages":  [
+                  {
+                      "url":  "/",
+                      "intents":  [
+                                      "scan_website",
+                                      "check_readiness",
+                                      "view_scan_results"
+                                  ]
+                  },
+                  {
+                      "url":  "/about",
+                      "intents":  [
+                                      "learn_about_webmcp",
+                                      "view_faq",
+                                      "view_implementation_guide"
+                                  ]
+                  },
+                  {
+                      "url":  "/contact",
+                      "intents":  [
+                                      "contact_creators",
+                                      "advertising_inquiry"
+                                  ]
+                  },
+                  {
+                      "url":  "/changelog",
+                      "intents":  [
+                                      "view_changelog",
+                                      "check_version_history"
+                                  ]
+                  },
+                  {
+                      "url":  "/leaderboard",
+                      "intents":  [
+                                      "view_top_scores",
+                                      "compare_websites"
+                                  ]
+                  },
+                  {
+                      "url":  "/desktop",
+                      "intents":  [
+                                      "download_desktop_app",
+                                      "install_windows_scanner"
+                                  ]
+                  }
+              ],
+    "tools":  [
+                  {
+                      "name":  "scan-website",
+                      "description":  "Evaluate a URL for WebMCP and AI agent readiness. Returns a structured score across tool registration, manifest presence, schema markup, and agent accessibility.",
+                      "page":  "/",
+                      "inputSchema":  {
+                                          "type":  "object",
+                                          "properties":  {
+                                                             "url":  {
+                                                                         "type":  "string",
+                                                                         "description":  "The website URL to scan for WebMCP readiness"
+                                                                     }
+                                                         },
+                                          "required":  [
+                                                           "url"
+                                                       ]
+                                      }
+                  },
+                  {
+                      "name":  "smart-scan",
+                      "description":  "Run a SMART WebMCP scan with Gemini AI recommendations and concrete fix suggestions.",
+                      "page":  "/",
+                      "inputSchema":  {
+                                          "properties":  {
+                                                             "url":  {
+                                                                         "type":  "string",
+                                                                         "description":  "Website URL to SMART-scan"
+                                                                     }
+                                                         },
+                                          "type":  "object",
+                                          "required":  [
+                                                           "url"
+                                                       ]
+                                      }
+                  }
+              ],
+    "flows":  [
+                  {
+                      "id":  "full_readiness_audit",
+                      "description":  "Complete WebMCP readiness scan with detailed scoring and recommendations",
+                      "steps":  [
+                                    {
+                                        "intent":  "scan_website",
+                                        "page":  "/"
+                                    },
+                                    {
+                                        "intent":  "view_scan_results",
+                                        "page":  "/"
+                                    }
+                                ]
+                  }
+              ]
 }

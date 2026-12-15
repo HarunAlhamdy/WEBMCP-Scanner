@@ -1,1 +1,42 @@
-{"schema_version":"1.0","name":"WebMCP Scanner","description":"Scan websites for AI readiness and WebMCP compliance.","capabilities":{"scan":{"description":"Scan a URL for AI compatibility.","endpoint":"/api/scan","method":"POST","input_schema":{"type":"object","properties":{"url":{"type":"string","format":"uri"}},"required":["url"]}}},"contact":{"url":"https://thehiflex.com"}}
+{
+  "schema_version": "1.0",
+  "name": "WebMCP Scanner",
+  "description": "Free WebMCP SMART scanner: Standard, Advanced, and SMART (Gemini AI recommendations) for AI-agent readiness.",
+  "capabilities": {
+    "scan": {
+      "description": "Scan a URL for WebMCP / AI compatibility (standard mode).",
+      "endpoint": "/api/scan",
+      "method": "POST",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "url": { "type": "string", "format": "uri" }
+        },
+        "required": ["url"]
+      }
+    },
+    "smart_scan": {
+      "description": "SMART scan: Advanced readiness checks plus Gemini AI recommendations with concrete fix suggestions.",
+      "endpoint": "/api/scan",
+      "method": "POST",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "url": { "type": "string", "format": "uri" },
+          "smart": { "type": "boolean", "const": true },
+          "advanced": { "type": "boolean", "const": true }
+        },
+        "required": ["url", "smart"]
+      }
+    }
+  },
+  "links": {
+    "home": "https://webmcpscan.com/",
+    "guide": "https://webmcpscan.com/what-is-webmcp",
+    "about": "https://webmcpscan.com/about",
+    "desktop": "https://webmcpscan.com/desktop",
+    "llms": "https://webmcpscan.com/llms.txt",
+    "github": "https://github.com/HarunAlhamdy/WEBMCP-Scanner"
+  },
+  "contact": { "url": "https://thehiflex.com" }
+}
