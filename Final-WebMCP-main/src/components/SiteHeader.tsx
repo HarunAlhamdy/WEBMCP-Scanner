@@ -164,12 +164,13 @@ export function SiteHeader({
             <div className="max-w-full overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               <div className="bg-zinc-100 p-1 rounded-full inline-flex items-center gap-0.5 min-w-max">
                 {PRIMARY.map((item) => (
-                  <PrimaryItem
-                    key={item.id}
-                    item={item}
-                    active={item.view === view}
-                    onNavigate={onNavigate}
-                  />
+                  <div key={item.id} className="contents">
+                    <PrimaryItem
+                      item={item}
+                      active={item.view === view}
+                      onNavigate={onNavigate}
+                    />
+                  </div>
                 ))}
               </div>
             </div>
@@ -183,12 +184,13 @@ export function SiteHeader({
           aria-label="Secondary navigation"
         >
           {SECONDARY.map((item) => (
-            <SecondaryItem
-              key={item.id}
-              item={item}
-              active={item.view === view}
-              onNavigate={onNavigate}
-            />
+            <div key={item.id} className="contents">
+              <SecondaryItem
+                item={item}
+                active={item.view === view}
+                onNavigate={onNavigate}
+              />
+            </div>
           ))}
           <span className="hidden sm:inline h-5 w-px bg-zinc-200 mx-0.5" aria-hidden="true" />
           <SecondaryItem

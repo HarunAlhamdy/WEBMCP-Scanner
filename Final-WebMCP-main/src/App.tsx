@@ -22,7 +22,7 @@ import { AdvertisersPanel, SHOW_ADVERTISERS } from './components/AdvertisersPane
 import { SiteHeader, type SiteView } from './components/SiteHeader';
 import { ZAIN_BIO, HARUN_BIO, PORTFOLIO_DESCRIPTION } from './data/people';
 import { withUtmParams } from './lib/url';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, Monitor } from 'lucide-react';
 
 const VIEW_PATHS = { scan: '', about: '/about', contact: '/contact', privacy: '/privacy', changelog: '/changelog', leaderboard: '/leaderboard', webmcp: '/what-is-webmcp', desktop: '/desktop' } as const;
 const PATH_VIEWS: Record<string, SiteView> = { '': 'scan', '/about': 'about', '/contact': 'contact', '/privacy': 'privacy', '/changelog': 'changelog', '/leaderboard': 'leaderboard', '/what-is-webmcp': 'webmcp', '/desktop': 'desktop' };
