@@ -66,7 +66,7 @@ function PrimaryItem({
   onNavigate: (view: SiteView) => void;
 }) {
   const className = clsx(
-    'flex items-center justify-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-all min-h-10 min-w-9 sm:min-h-0 sm:min-w-0 sm:text-sm lg:px-4',
+    'flex items-center justify-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-all min-h-10 min-w-10 sm:min-h-0 sm:min-w-0 sm:text-sm lg:px-4',
     focusRing,
     active ? 'bg-white text-zinc-900 shadow-sm' : 'text-zinc-500 hover:text-zinc-700',
   );
@@ -144,13 +144,13 @@ export function SiteHeader({
   onNavigate: (view: SiteView) => void;
 }) {
   return (
-    <header className="sticky top-0 z-20 bg-white border-b border-zinc-200 print:hidden">
+    <header className="sticky top-0 z-20 w-full bg-white border-b border-zinc-200 print:hidden">
       <div className="mx-auto max-w-7xl px-3 sm:px-6 pt-2 pb-0">
-        <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(0,1fr)] items-center">
+        <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 min-[880px]:grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(0,1fr)] min-[880px]:gap-0">
           <button
             type="button"
             onClick={() => onNavigate('scan')}
-            className={clsx('shrink-0 justify-self-start rounded-md', focusRing)}
+            className={clsx('min-w-0 justify-self-start rounded-md', focusRing)}
             aria-label="WebMCP home"
           >
             <img
@@ -176,7 +176,7 @@ export function SiteHeader({
             </div>
           </nav>
 
-          <span aria-hidden="true" />
+          <span className="hidden min-[880px]:block" aria-hidden="true" />
         </div>
 
         <nav
