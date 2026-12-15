@@ -6,10 +6,14 @@ import {defineConfig, loadEnv} from 'vite';
 export default defineConfig(({mode}) => {
   const env = loadEnv(mode, '.', '');
   const isProd = mode === 'production';
+  const isStandalone = env.VITE_STANDALONE === '1';
   return {
-    base: '/',
+    base: isStandalone ? '/' : isProd ? '/webMCP/' : '/',
     build: {
-      outDir: path.resolve(__dirname, 'dist'),
+      // emptyOutDir wipes sibling vibecodesurvey/; root build:scanner rebuilds it after.
+      outDir: isStandalone
+        ? path.resolve(__dirname, '../build/scanner-dist')
+        : path.resolve(__dirname, '../build/web/webMCP'),
       emptyOutDir: true,
     },
     plugins: [react(), tailwindcss()],

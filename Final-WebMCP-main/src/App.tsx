@@ -3,121 +3,425 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
 import { ScannerForm } from './components/ScannerForm';
 import { ResultsDashboard } from './components/ResultsDashboard';
 import { StatsCounter } from './components/StatsCounter';
 import { AboutPage } from './components/AboutPage';
+import { ContactPage } from './components/ContactPage';
+import { ChangelogPage } from './components/ChangelogPage';
+import { DesktopPage } from './components/DesktopPage';
+import { TopScoresLeaderboard } from './components/TopScoresLeaderboard';
+import { WhatIsWebMCPPage } from './components/WhatIsWebMCPPage';
+import { PrivacyPage } from './components/PrivacyPage';
+import { fetchLeaderboard, type LeaderboardRecord, type ScanType } from './lib/leaderboard';
+import { recordSponsorClick } from './firebase';
+import { getAppCheckToken } from './firebase';
 import { AdvertisersPanel, SHOW_ADVERTISERS } from './components/AdvertisersPanel';
-import { Sparkles, AlertTriangle, Search, BookOpen } from 'lucide-react';
-import { clsx } from 'clsx';
+import { SiteHeader, type SiteView } from './components/SiteHeader';
+import { ZAIN_BIO, HARUN_BIO, PORTFOLIO_DESCRIPTION } from './data/people';
+import { withUtmParams } from './lib/url';
+import { AlertTriangle } from 'lucide-react';
+
+const VIEW_PATHS = { scan: '', about: '/about', contact: '/contact', privacy: '/privacy', changelog: '/changelog', leaderboard: '/leaderboard', webmcp: '/what-is-webmcp', desktop: '/desktop' } as const;
+const PATH_VIEWS: Record<string, SiteView> = { '': 'scan', '/about': 'about', '/contact': 'contact', '/privacy': 'privacy', '/changelog': 'changelog', '/leaderboard': 'leaderboard', '/what-is-webmcp': 'webmcp', '/desktop': 'desktop' };
+const VIEW_META: Record<SiteView, { title: string; description: string }> = {
+  scan: {
+    title: 'WebMCP Compatibility Scanner | Free WebMCP Readiness Checker | AI Agent Readiness',
+    description: 'Free WebMCP compatibility scanner and WebMCP readiness checker. Check your site for WebMCP compliance, llms.txt, robots.txt, MCP manifest. Improve ChatGPT, Claude, Perplexity visibility. No signup.',
+  },
+  about: {
+    title: 'About WebMCP Compliance | Free AI Readiness Checker & MCP Scanner',
+    description: 'What is WebMCP compliance? Learn why AI agents need llms.txt, robots.txt, MCP manifest. Implementation guide for ChatGPT, Claude, Perplexity visibility. Free scanner.',
+  },
+  contact: {
+    title: 'Contact WebMCP Scan | Feedback, Sponsorship, AI Readiness Help',
+    description: 'Contact WebMCP Scan for feedback, sponsorship, or help making your site AI-ready. Get advice on MCP compliance, ChatGPT indexing, and AI visibility.',
+  },
+  privacy: {
+    title: 'Privacy Policy | WebMCP Scan',
+    description: 'How WebMCP Scan collects, uses, and shares data: scans, rate limits, leaderboard, SMART mode, Firebase, and third-party processors.',
+  },
+  changelog: {
+    title: 'WebMCP Scanner Changelog | New Features, AI Readiness Updates',
+    description: 'WebMCP Scan changelog. New checks, scoring updates, llms.txt, robots.txt, structured data improvements. Free AI agent readiness scanner updates.',
+  },
+  leaderboard: {
+    title: 'Top AI-Ready Websites | WebMCP Scanner Leaderboard',
+    description: 'Leaderboard of highest-scoring websites by WebMCP compliance. Top sites ready for ChatGPT, Claude, Perplexity. Run a free scan to join.',
+  },
+  webmcp: {
+    title: 'What Is WebMCP? Complete Guide 2026 | MCP vs WebMCP, Chrome 146',
+    description: 'WebMCP explained: browser standard for AI agents. WebMCP vs MCP, Chrome 146, how to make your site AI-ready for ChatGPT, Claude, Perplexity. Free scanner.',
+  },
+  desktop: {
+    title: 'WebMCP Scanner for Windows | Free Desktop App',
+    description: 'Download WebMCP Scanner for Windows free. Native app with Standard, Advanced, and SMART scan modes, scheduler, and exports.',
+  },
+};
+
+function getViewFromUrl(): SiteView {
+  const rawBase = (import.meta.env.BASE_URL ?? '/').replace(/\/$/, '');
+  const base = rawBase === '' || rawBase === '/' ? '' : rawBase;
+  const path = window.location.pathname.replace(base, '').replace(/\/$/, '') || '';
+  return PATH_VIEWS[path] ?? 'scan';
+}
 
 export default function App() {
-  const [view, setView] = useState<'scan' | 'about'>('scan');
+  const [view, setView] = useState<SiteView>(getViewFromUrl);
+
+  useEffect(() => {
+    setView(getViewFromUrl());
+    const onPopState = () => setView(getViewFromUrl());
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  const setViewAndUrl = (v: SiteView) => {
+    setView(v);
+    const rawBase = (import.meta.env.BASE_URL ?? '/').replace(/\/$/, '');
+    const base = rawBase === '' || rawBase === '/' ? '' : rawBase;
+    const path = base + (VIEW_PATHS[v] ? VIEW_PATHS[v] : '');
+    const targetPath = path || (base ? base + '/' : '/');
+    if (window.location.pathname !== targetPath && window.location.pathname !== path + '/') {
+      window.history.replaceState(null, '', targetPath);
+    }
+  };
+
   const [isLoading, setIsLoading] = useState(false);
   const [results, setResults] = useState<any[]>([]);
   const [failedScans, setFailedScans] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [totalScansCompleted, setTotalScansCompleted] = useState(0);
+  const [leaderboardByType, setLeaderboardByType] = useState<Record<ScanType, LeaderboardRecord[]>>({
+    regular: [],
+    advanced: [],
+    smart: [],
+  });
+  const [activeLeaderboardType, setActiveLeaderboardType] = useState<ScanType>('regular');
 
-  const handleScan = async (input: string | string[], options?: { authToken?: string }) => {
+  const refreshLeaderboards = async () => {
+    const [regular, advanced, smart] = await Promise.all([
+      fetchLeaderboard('regular', 20),
+      fetchLeaderboard('advanced', 20),
+      fetchLeaderboard('smart', 20),
+    ]);
+    setLeaderboardByType({ regular, advanced, smart });
+  };
+
+  useEffect(() => {
+    refreshLeaderboards();
+  }, []);
+
+  useEffect(() => {
+    if (view === 'leaderboard') {
+      refreshLeaderboards();
+    }
+  }, [view]);
+
+  useEffect(() => {
+    const meta = VIEW_META[view];
+    const rawBase = (import.meta.env.BASE_URL ?? '/').replace(/\/$/, '') || '';
+    const base = rawBase === '' || rawBase === '/' ? '' : rawBase;
+    const pathSeg = VIEW_PATHS[view] || '';
+    const path = (base + (pathSeg ? '/' + pathSeg.replace(/^\//, '') : '')).replace(/\/+/g, '/') || '/';
+    const canonicalUrl = `${window.location.origin}${path}`;
+
+    document.title = meta.title;
+    let description = document.querySelector('meta[name="description"]');
+    if (!description) {
+      description = document.createElement('meta');
+      description.setAttribute('name', 'description');
+      document.head.appendChild(description);
+    }
+    description.setAttribute('content', meta.description);
+
+    let canonical = document.querySelector('link[rel="canonical"]');
+    if (!canonical) {
+      canonical = document.createElement('link');
+      canonical.setAttribute('rel', 'canonical');
+      document.head.appendChild(canonical);
+    }
+    canonical.setAttribute('href', canonicalUrl);
+
+    let ogUrl = document.querySelector('meta[property="og:url"]');
+    if (!ogUrl) {
+      ogUrl = document.createElement('meta');
+      ogUrl.setAttribute('property', 'og:url');
+      document.head.appendChild(ogUrl);
+    }
+    ogUrl.setAttribute('content', canonicalUrl);
+  }, [view]);
+
+  const handleScan = async (input: string | string[], options?: { authToken?: string; advanced?: boolean; smart?: boolean; scanType?: ScanType; privateScan?: boolean }) => {
     setIsLoading(true);
     setError(null);
     setResults([]);
     setFailedScans([]);
-    
+
+    const withTimeout = async <T,>(promise: Promise<T>, ms: number, code: string): Promise<T> => {
+      let timeoutId: ReturnType<typeof setTimeout> | null = null;
+      const timeoutPromise = new Promise<never>((_, reject) => {
+        timeoutId = setTimeout(() => reject(new Error(code)), ms);
+      });
+      try {
+        return await Promise.race([promise, timeoutPromise]);
+      } finally {
+        if (timeoutId) clearTimeout(timeoutId);
+      }
+    };
+
+    let appCheckToken: string | null = null;
     const urls = Array.isArray(input) ? input : [input];
+    const scanType: ScanType = options?.scanType ?? (options?.smart ? 'smart' : options?.advanced ? 'advanced' : 'regular');
+    setActiveLeaderboardType(scanType);
     const newResults: any[] = [];
     const newFailedScans: string[] = [];
 
     let rateLimitHit = false;
-    await Promise.all(urls.map(async (url) => {
-      try {
-        const res = await fetch('/api/scan', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ 
-            url,
-            authToken: options?.authToken 
-          }),
-        });
-        
-        if (res.status === 429) {
-          rateLimitHit = true;
-          newFailedScans.push(url);
-        } else if (!res.ok) {
-          newFailedScans.push(url);
-        } else {
-          const data = await res.json();
-          newResults.push(data);
+    let smartLimitHit = false;
+    let appCheckFailed = false;
+    let timeoutHit = false;
+
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    const SCAN_TIMEOUT_MS = 55_000; // Backend has 60s; abort slightly earlier so user gets feedback
+    const APPCHECK_TIMEOUT_MS = 25_000;
+
+    try {
+      const skipAppCheck = import.meta.env.VITE_SKIP_APPCHECK === 'true' || import.meta.env.VITE_SKIP_APPCHECK === '1';
+      if (options?.smart && !skipAppCheck) {
+        try {
+          appCheckToken = await withTimeout(getAppCheckToken(false), APPCHECK_TIMEOUT_MS, 'APPCHECK_TIMEOUT');
+          if (!appCheckToken) {
+            appCheckToken = await withTimeout(getAppCheckToken(true), APPCHECK_TIMEOUT_MS, 'APPCHECK_TIMEOUT');
+          }
+        } catch (e) {
+          if (e instanceof Error && e.message === 'APPCHECK_TIMEOUT') {
+            timeoutHit = true;
+          }
         }
-      } catch (err) {
-        newFailedScans.push(url);
+        if (!appCheckToken) {
+          if (!timeoutHit) {
+            setError('SMART scan requires App Check. Please configure VITE_RECAPTCHA_SITE_KEY and register your app in Firebase Console.');
+            return;
+          }
+        } else {
+          headers['X-Firebase-AppCheck'] = appCheckToken;
+        }
       }
-    }));
 
-    setResults(newResults);
-    setFailedScans(newFailedScans);
-    if (newResults.length > 0) {
-      setTotalScansCompleted((c) => c + newResults.length);
-    }
-    setIsLoading(false);
+      await Promise.all(urls.map(async (url) => {
+        try {
+          const controller = new AbortController();
+          const requestPromise = fetch('/api/scan', {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({
+              url,
+              authToken: options?.authToken,
+              advanced: options?.advanced ?? false,
+              smart: options?.smart ?? false,
+              scanType,
+              privateScan: options?.privateScan ?? false,
+            }),
+            signal: controller.signal,
+          });
 
-    if (rateLimitHit) {
-      setError('Rate limit exceeded: maximum 10 scans per 15 minutes. Please try again later.');
-    } else if (newResults.length === 0 && newFailedScans.length > 0) {
-      setError(`Could not scan the following URLs: ${newFailedScans.join(', ')}. Please check if they are accessible.`);
+          const res = await withTimeout(
+            (async () => {
+              const response = await requestPromise;
+              return response;
+            })(),
+            SCAN_TIMEOUT_MS,
+            'SCAN_TIMEOUT'
+          );
+
+          if (res.status === 401) {
+            appCheckFailed = true;
+            newFailedScans.push(url);
+          } else if (res.status === 429) {
+            const errBody = await withTimeout(res.json().catch(() => ({})), 5_000, 'BODY_TIMEOUT');
+            if (errBody?.error?.includes('SMART scan limit')) {
+              smartLimitHit = true;
+            } else {
+              rateLimitHit = true;
+            }
+            newFailedScans.push(url);
+          } else if (!res.ok) {
+            newFailedScans.push(url);
+          } else {
+            const data = await withTimeout(res.json(), 8_000, 'BODY_TIMEOUT');
+            newResults.push(data);
+          }
+        } catch (err) {
+          if (err instanceof Error && (err.message === 'SCAN_TIMEOUT' || err.message === 'BODY_TIMEOUT' || err.name === 'AbortError')) timeoutHit = true;
+          newFailedScans.push(url);
+        }
+      }));
+
+      setResults(newResults);
+      setFailedScans(newFailedScans);
+      if (newResults.length > 0) {
+        setTotalScansCompleted((c) => c + newResults.length);
+        refreshLeaderboards();
+      }
+
+      if (appCheckFailed) {
+        setError('App Check verification failed. Please refresh the page and try again.');
+      } else if (smartLimitHit) {
+        setError('SMART scan limit: 2 per day. Resets at midnight.');
+      } else if (rateLimitHit) {
+        setError('Rate limit exceeded: maximum 10 scans per 15 minutes. Please try again later.');
+      } else if (timeoutHit) {
+        setError('Scan timed out. The server took too long to respond. Try again or use Standard/Advanced mode.');
+      } else if (newResults.length === 0 && newFailedScans.length > 0) {
+        setError(`Could not scan the following URLs: ${newFailedScans.join(', ')}. Please check if they are accessible.`);
+      }
+    } finally {
+      setIsLoading(false);
     }
   };
 
+  // Marquee: RAF-based infinite scroll. 3 copies so loop resets before user sees the seam.
+  const marqueeTrackRef = useRef<HTMLDivElement>(null);
+  const marqueeXRef = useRef(0);
+  const isPausedRef = useRef(false);
+
+  useEffect(() => {
+    const track = marqueeTrackRef.current;
+    if (!track) return;
+
+    let rafId = 0;
+    let lastTime = performance.now();
+    const DURATION = 40;
+
+    const tick = (now: number) => {
+      rafId = requestAnimationFrame(tick);
+      const delta = (now - lastTime) / 1000;
+      lastTime = now;
+      if (isPausedRef.current) return;
+
+      const totalWidth = track.scrollWidth;
+      const setWidth = totalWidth / 3; // one full set of sponsors
+      if (setWidth <= 0) return;
+
+      const speed = setWidth / DURATION;
+      marqueeXRef.current -= speed * delta;
+
+      // Reset exactly at seam (start of 2nd copy) so content matches; 3 copies = buffer so loop is smooth
+      while (marqueeXRef.current <= -setWidth) {
+        marqueeXRef.current += setWidth;
+      }
+      track.style.transform = `translate3d(${marqueeXRef.current}px, 0, 0)`;
+    };
+    rafId = requestAnimationFrame(tick);
+
+    return () => {
+      cancelAnimationFrame(rafId);
+    };
+  }, []);
+
   return (
-    <div className="min-h-screen bg-white text-zinc-900 font-sans selection:bg-[#957fef]/30 relative flex flex-col md:flex-row">
-      <div className={`flex-1 min-w-0 ${SHOW_ADVERTISERS ? 'md:mr-[220px]' : ''}`}>
+    <div className="min-h-screen bg-white text-zinc-900 font-sans selection:bg-[#957fef]/30 relative flex flex-col md:flex-row pb-20">
+      <SiteHeader view={view} onNavigate={setViewAndUrl} />
+
+      <main className={`flex-1 min-w-0 ${SHOW_ADVERTISERS ? 'md:mr-[220px]' : ''}`}>
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6">
         <div className="max-w-6xl mx-auto">
-          {/* View Switch */}
-          <div className="flex justify-center mb-6 print:hidden">
-            <div className="bg-zinc-100 p-1 rounded-full inline-flex">
-              <button
-                type="button"
-                onClick={() => setView('scan')}
-                className={clsx(
-                  'flex items-center gap-2 px-4 sm:px-6 py-2 rounded-full text-sm font-medium transition-all',
-                  view === 'scan' ? 'bg-white text-zinc-900 shadow-sm' : 'text-zinc-500 hover:text-zinc-700'
-                )}
-              >
-                <Search className="w-4 h-4" />
-                Scan
-              </button>
-              <button
-                type="button"
-                onClick={() => setView('about')}
-                className={clsx(
-                  'flex items-center gap-2 px-4 sm:px-6 py-2 rounded-full text-sm font-medium transition-all',
-                  view === 'about' ? 'bg-white text-zinc-900 shadow-sm' : 'text-zinc-500 hover:text-zinc-700'
-                )}
-              >
-                <BookOpen className="w-4 h-4" />
-                About
-              </button>
-            </div>
-          </div>
-
+          <AnimatePresence mode="wait">
           {view === 'about' ? (
-            <AboutPage />
+            <motion.div
+              key="about"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.2 }}
+            >
+              <AboutPage />
+            </motion.div>
+          ) : view === 'contact' ? (
+            <motion.div
+              key="contact"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.2 }}
+            >
+              <ContactPage />
+            </motion.div>
+          ) : view === 'changelog' ? (
+            <motion.div
+              key="changelog"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.2 }}
+            >
+              <ChangelogPage />
+            </motion.div>
+          ) : view === 'privacy' ? (
+            <motion.div
+              key="privacy"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.2 }}
+            >
+              <PrivacyPage />
+            </motion.div>
+          ) : view === 'leaderboard' ? (
+            <motion.div
+              key="leaderboard"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.2 }}
+            >
+              <div className="max-w-4xl mx-auto pt-4">
+                <h1 className="text-2xl font-bold text-zinc-900 mb-2 text-center">Global Leaderboard</h1>
+                <p className="text-zinc-500 text-sm text-center mb-6">Top 20 highest-scoring websites by scan type</p>
+                <TopScoresLeaderboard
+                  records={leaderboardByType[activeLeaderboardType]}
+                  activeType={activeLeaderboardType}
+                  onTypeChange={setActiveLeaderboardType}
+                  showHeading={false}
+                />
+              </div>
+            </motion.div>
+          ) : view === 'webmcp' ? (
+            <motion.div
+              key="webmcp"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.2 }}
+            >
+              <WhatIsWebMCPPage onScanClick={() => setViewAndUrl('scan')} />
+            </motion.div>
+          ) : view === 'desktop' ? (
+            <motion.div
+              key="desktop"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.2 }}
+            >
+              <DesktopPage />
+            </motion.div>
           ) : (
-            <>
+            <motion.div
+              key="scan"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.2 }}
+            >
           {/* Header */}
           <div className="text-center mb-12 sm:mb-20 space-y-4 print:hidden">
-            <img
-              src={`${import.meta.env.BASE_URL}logo.png`}
-              alt="WebMCP"
-              className="h-12 sm:h-14 mx-auto mb-6 object-contain"
-            />
             <div className="flex flex-col sm:flex-row flex-wrap items-center justify-center gap-3 sm:gap-4 mb-8 sm:mb-12">
               <div className="inline-flex items-center justify-center p-2 bg-[#957fef]/10 rounded-full">
-              <Sparkles className="w-4 h-4 sm:w-5 sm:h-5 text-[#957fef] mr-2" />
-              <span className="text-xs sm:text-sm font-medium text-[#957fef] uppercase tracking-wide">WebMCP Standard Scanner</span>
+                <img src={`${import.meta.env.BASE_URL}text_logo.png`} alt="WebMCP Standard Scanner" className="h-6 sm:h-8 w-auto object-contain" />
               </div>
               <StatsCounter scansToAdd={totalScansCompleted} />
             </div>
@@ -130,40 +434,32 @@ export default function App() {
             <p className="text-xs sm:text-sm text-zinc-500">
               by{' '}
               <a
-                href="https://thehiflex.com"
+                href={withUtmParams('https://thehiflex.com', 'credits')}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-[#957fef] hover:text-[#712f79] hover:underline font-medium"
+                aria-label="Harun - Portfolio"
+                data-description={PORTFOLIO_DESCRIPTION}
               >
                 Harun
               </a>
               {' & '}
               <a
-                href="https://www.linkedin.com/in/zainukhan/"
+                href={withUtmParams('https://www.linkedin.com/in/zainukhan/', 'credits')}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-[#957fef] hover:text-[#712f79] hover:underline font-medium"
+                aria-label="Zain Khan - LinkedIn"
+                data-bio={ZAIN_BIO}
               >
                 Zain Khan
               </a>
-            </p>
-            <p className="text-xs sm:text-sm text-zinc-500">
-              Like this page?{' '}
-              <a
-                href="https://www.gofundme.com/f/zhg7v-fund-my-technology-journey"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-[#957fef] hover:text-[#712f79] hover:underline font-medium"
-              >
-                Donate to my GoFundMe
-              </a>
-              {' '}to keep it free for everybody.
             </p>
           </div>
 
           {/* Scanner Form */}
           <div className="mb-10 sm:mb-16 print:hidden">
-            <ScannerForm onScan={handleScan} isLoading={isLoading} />
+            <ScannerForm onScan={handleScan} isLoading={isLoading} onDesktopClick={() => setViewAndUrl('desktop')} />
             {error && (
               <div className="mt-4 text-center text-red-500 bg-red-50 p-3 rounded-lg max-w-md mx-auto border border-red-100">
                 {error}
@@ -185,39 +481,95 @@ export default function App() {
             </div>
           )}
 
+          {/* Desktop upgrade CTA - shown after scan */}
+          {results.length > 0 && (
+            <div className="mb-8 max-w-4xl mx-auto p-4 bg-[#957fef]/10 border border-[#957fef]/20 rounded-xl">
+              <p className="text-zinc-700 text-center mb-2">
+                <strong>Get the desktop app</strong> for Advanced + SMART scans, scheduling, and more — free for Windows.
+              </p>
+              <div className="flex justify-center">
+                <button
+                  type="button"
+                  onClick={() => setViewAndUrl('desktop')}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#957fef] hover:bg-[#712f79] text-white font-medium text-sm transition-colors"
+                >
+                  <Monitor className="w-4 h-4" />
+                  View Desktop App
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* Results */}
           <div className="space-y-12">
             {results.map((result, index) => (
-              <div key={index}>
+              <motion.div
+                key={index}
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.3, delay: index * 0.08 }}
+              >
                 <ResultsDashboard data={result} />
-              </div>
+              </motion.div>
             ))}
           </div>
-
-          {/* Footer */}
-          <footer className="mt-12 sm:mt-20 pt-6 sm:pt-8 pb-4 sm:pb-6 border-t border-zinc-200 flex flex-col items-center gap-4 print:hidden">
-            <a
-              href="https://itsgovernance.com"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-stretch select-none hover:opacity-90 transition-opacity"
-            >
-              <div className="bg-[#1c110a] text-white px-2 py-0.5 sm:px-3 sm:py-1 font-bold text-lg sm:text-2xl tracking-tighter flex items-center relative">
-                IT'S
-                <div className="absolute -bottom-1.5 left-4 w-3 h-3 bg-[#1c110a] transform rotate-45" />
-              </div>
-              <div className="bg-[#307351] text-white px-2 py-0.5 sm:px-3 sm:py-1 font-bold text-lg sm:text-2xl tracking-tighter flex items-center">
-                GOVERNANCE
-              </div>
-            </a>
-          </footer>
-            </>
+            </motion.div>
           )}
+          </AnimatePresence>
         </div>
 
       </div>
-      </div>
+      </main>
       {SHOW_ADVERTISERS && <AdvertisersPanel />}
+      {/* Fixed sponsors footer */}
+      <footer className="fixed bottom-0 left-0 right-0 border-t border-zinc-200 bg-zinc-900 print:hidden z-10" style={{ height: '52px' }}>
+        <div
+          style={{ overflow: 'hidden', width: '100%', height: '100%', display: 'flex', alignItems: 'center' }}
+          onMouseEnter={() => { isPausedRef.current = true; }}
+          onMouseLeave={() => { isPausedRef.current = false; }}
+        >
+          <div ref={marqueeTrackRef} className="flex w-max" style={{ willChange: 'transform' }}>
+            {((): { id: string; href: string; label: string; img: string | null; dark: boolean; large?: boolean; invert?: boolean; ariaLabel?: string; dataBio?: string }[] => {
+              const sponsors = [
+                { id: 'veox', href: 'https://veox.ai/', label: 'Veox', img: `${import.meta.env.BASE_URL}white-logo.svg`, dark: false },
+                { id: 'revmatics', href: 'https://revmatics.ai/', label: 'Revmatics', img: `${import.meta.env.BASE_URL}revmatics.png`, dark: false },
+                { id: 'bzb-digital', href: 'https://bzbdigital.com', label: 'BZB Digital', img: `${import.meta.env.BASE_URL}bzb-logo-long.png`, dark: false },
+                { id: 'its-governance', href: 'https://itsgovernance.com/', label: 'ITSGovernance', img: `${import.meta.env.BASE_URL}sponsors/itsgovernance-logo.png`, dark: true, invert: true, ariaLabel: 'ITSGovernance.com', dataBio: ZAIN_BIO },
+                { id: 'its-metrics', href: 'https://itsmetrics.com/', label: 'ITSMetrics', img: `${import.meta.env.BASE_URL}sponsors/itsmetrics-logo.svg`, dark: false, ariaLabel: 'ITSMetrics.com' },
+                { id: 'shademont', href: 'https://shademont.net/', label: 'Shademont', img: `${import.meta.env.BASE_URL}logo-white.png`, dark: true },
+                { id: 'ostrich-ai', href: 'https://www.ostrich-ai.com/', label: 'Ostrich AI', img: `${import.meta.env.BASE_URL}ostrich.png`, dark: false, large: true },
+              ];
+              return [...sponsors, ...sponsors, ...sponsors];
+            })().map((s, i) => (
+              <a
+                key={i}
+                href={withUtmParams(s.href, 'sponsors')}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => recordSponsorClick(s.id)}
+                className="flex items-center justify-center mx-8 shrink-0 hover:opacity-80 transition-opacity"
+                style={{ height: '52px' }}
+                {...(s.ariaLabel && { 'aria-label': s.ariaLabel })}
+                {...(s.dataBio && { 'data-bio': s.dataBio })}
+              >
+                {s.img ? (
+                  <img
+                    src={s.img}
+                    alt={s.label}
+                    className={`${s.large ? 'h-12' : 'h-8'} w-auto object-contain`}
+                    style={{
+                      background: s.dark ? 'transparent' : undefined,
+                      filter: s.invert ? 'brightness(0) invert(1)' : undefined,
+                    }}
+                  />
+                ) : (
+                  <span className="text-white font-semibold text-sm tracking-tight">{s.label}</span>
+                )}
+              </a>
+            ))}
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }

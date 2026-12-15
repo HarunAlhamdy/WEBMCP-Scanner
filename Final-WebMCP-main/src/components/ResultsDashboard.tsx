@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { CheckCircle, XCircle, AlertTriangle, ExternalLink, ShieldCheck, FileText, Code, Database, Globe, Zap, Eye, Search, Tag, Download, Printer, FileCode, Link as LinkIcon, Bot, BookOpen, Layers, ShieldAlert, ChevronDown, ChevronUp } from 'lucide-react';
+import { CheckCircle, XCircle, AlertTriangle, ExternalLink, ShieldCheck, FileText, Code, Database, Globe, Zap, Eye, Search, Tag, Download, Printer, FileCode, Link as LinkIcon, Bot, BookOpen, Layers, ShieldAlert, ChevronDown, ChevronUp, Sparkles } from 'lucide-react';
 import { clsx } from 'clsx';
 
 interface CheckResult {
@@ -9,12 +9,45 @@ interface CheckResult {
   status: 'pass' | 'fail' | 'warn';
   score: number;
   details?: string;
+  explanation?: string;
+  recommendation?: string;
+}
+
+interface BrokenLinkInfo {
+  url: string;
+  sourcePage: string;
+  status: number | 'error';
+}
+
+interface InternalPageScan {
+  url: string;
+  metaScore: number;
+  semanticScore: number;
+  metaDetails: string;
+  semanticDetails: string;
 }
 
 interface SiteHealth {
   totalPagesScanned: number;
   totalBrokenLinks: number;
   pagesWithIssues: string[];
+  scannedPageUrls?: string[];
+  brokenLinksDetail?: BrokenLinkInfo[];
+  internalPageScans?: InternalPageScan[];
+}
+
+interface SmartRecommendation {
+  checkId: string;
+  section: string;
+  issue: string;
+  suggestedFix: string;
+  priority: 'high' | 'medium' | 'low';
+}
+
+interface SmartMeta {
+  status: 'ok' | 'no_api_key' | 'no_failing_checks' | 'empty_text' | 'invalid_json' | 'no_valid_items' | 'gemini_error' | 'timeout';
+  detail?: string;
+  durationMs?: number;
 }
 
 interface ScanResponse {
@@ -25,6 +58,8 @@ interface ScanResponse {
   agentView: string;
   tokenEstimate: number;
   siteHealth?: SiteHealth;
+  smartRecommendations?: SmartRecommendation[];
+  smartMeta?: SmartMeta;
 }
 
 interface ResultsDashboardProps {
@@ -56,32 +91,43 @@ function getIconForCheck(id: string) {
   }
 }
 
+type RecLink = { label: string; url: string };
+
 function getRecommendations(checks: CheckResult[], siteHealth?: SiteHealth) {
-  const recommendations: { title: string; description: string; code?: string }[] = [];
+  const recommendations: { title: string; description: string; code?: string; links?: RecLink[] }[] = [];
 
   // Advanced Scan Recommendations
   if (siteHealth) {
     if (siteHealth.totalBrokenLinks > 0) {
       recommendations.push({
         title: 'Fix Site-Wide Broken Links',
-        description: `Found ${siteHealth.totalBrokenLinks} broken links across ${siteHealth.totalPagesScanned} scanned pages. Broken links trap AI crawlers and waste crawl budget.`
+        description: `Found ${siteHealth.totalBrokenLinks} broken links across ${siteHealth.totalPagesScanned} scanned pages. Broken links trap AI crawlers and waste crawl budget. Fix or remove them, or return 410 for permanently removed pages.`,
+        links: [
+          { label: 'HTTP status codes (410 Gone)', url: 'https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/410' },
+          { label: 'Link checker tools', url: 'https://www.google.com/search?q=broken+link+checker+tool' },
+        ],
       });
     }
     if (siteHealth.pagesWithIssues.length > 0) {
       recommendations.push({
         title: 'Review AI Blocking Rules',
-        description: `${siteHealth.pagesWithIssues.length} pages are explicitly blocked from AI agents via meta tags (noindex/noai). Ensure this is intentional.`
+        description: `${siteHealth.pagesWithIssues.length} pages are explicitly blocked from AI agents via meta tags (noindex/noai). Ensure this is intentional. If you want AI visibility, remove noai and noimageai.`,
+        links: [
+          { label: 'Robots meta tag', url: 'https://developer.mozilla.org/en-US/docs/Web/HTML/Element/meta/name/robots' },
+          { label: 'OpenAI crawler guidance', url: 'https://platform.openai.com/docs/gptbot' },
+        ],
       });
     }
   }
 
   const failedOrWarned = checks.filter(c => c.status !== 'pass');
-  
+
   // If everything passed
   if (failedOrWarned.length === 0 && (!siteHealth || (siteHealth.totalBrokenLinks === 0 && siteHealth.pagesWithIssues.length === 0))) {
     recommendations.push({
       title: 'Maintain Excellence',
-      description: 'Your site is fully optimized! Keep monitoring your performance and update your llms.txt as your content changes.'
+      description: 'Your site is fully optimized! Keep monitoring your performance and update your llms.txt as your content changes.',
+      links: [{ label: 'llms.txt spec', url: 'https://llmstxt.org/' }],
     });
     return recommendations;
   }
@@ -92,114 +138,139 @@ function getRecommendations(checks: CheckResult[], siteHealth?: SiteHealth) {
       case 'llms-txt':
         recommendations.push({
           title: 'Add /llms.txt',
-          description: 'Create a markdown file at /llms.txt that provides a concise summary of your website for AI agents. Include links to key pages and API documentation.'
+          description: 'Create a markdown file at /llms.txt that provides a concise summary of your website for AI agents. Include links to key pages and API documentation. Use plain text or markdown.',
+          links: [
+            { label: 'llms.txt spec & format', url: 'https://llmstxt.org/' },
+            { label: 'llms.txt examples', url: 'https://github.com/llmstxt/llmstxt.org/tree/main/examples' },
+          ],
         });
         break;
       case 'mcp-manifest':
         recommendations.push({
           title: 'Implement WebMCP Manifest',
-          description: 'Add a `/.well-known/mcp.json` file or a `<link rel="mcp">` tag. This tells AI agents how to connect to your Model Context Protocol server.'
+          description: 'Add a `/.well-known/mcp.json` file or a `<link rel="mcp">` tag. Describe your tools, inputs, and flows so AI agents can discover and call your site.',
+          links: [
+            { label: 'WebMCP spec (GitHub)', url: 'https://github.com/webmachinelearning/webmcp' },
+            { label: 'MCP protocol overview', url: 'https://modelcontextprotocol.io/' },
+          ],
         });
         break;
       case 'semantic-html':
         recommendations.push({
           title: 'Improve Semantic Structure',
-          description: 'Use <main> for primary content, <nav> for menus, and <article> for independent content. Ensure you have exactly one <h1> tag per page.'
+          description: 'Use <main> for primary content, <nav> for menus, and <article> for independent content. Ensure exactly one <h1> per page. This helps AI agents find content and skip boilerplate.',
+          links: [
+            { label: 'HTML semantic elements (MDN)', url: 'https://developer.mozilla.org/en-US/docs/Glossary/Semantics#semantics_in_html' },
+            { label: '<main> element', url: 'https://developer.mozilla.org/en-US/docs/Web/HTML/Element/main' },
+            { label: '<article> element', url: 'https://developer.mozilla.org/en-US/docs/Web/HTML/Element/article' },
+          ],
         });
         break;
       case 'structured-data':
         recommendations.push({
           title: 'Add Structured Data',
-          description: 'Implement JSON-LD schema markup. For AI, prioritize "Dataset", "APIReference", or "TechArticle" schemas to help agents understand your data. Here is an example of a Dataset schema:',
+          description: 'Implement JSON-LD schema markup. For AI, prioritize Organization, WebSite, Article, FAQPage, or Dataset schemas. Valid @context and @type are required.',
           code: `<script type="application/ld+json">
 {
   "@context": "https://schema.org",
-  "@type": "Dataset",
-  "name": "Example Dataset",
-  "description": "A dataset relevant to AI training.",
-  "license": "https://creativecommons.org/publicdomain/zero/1.0/"
+  "@type": "WebSite",
+  "name": "Your Site",
+  "url": "https://yoursite.com"
 }
-</script>`
+</script>`,
+          links: [
+            { label: 'Schema.org', url: 'https://schema.org/' },
+            { label: 'Google structured data guide', url: 'https://developers.google.com/search/docs/appearance/structured-data/intro-structured-data' },
+            { label: 'JSON-LD playground', url: 'https://validator.schema.org/' },
+          ],
         });
         break;
       case 'robots':
         recommendations.push({
           title: 'Update robots.txt',
-          description: 'Ensure your robots.txt file does not block AI crawlers (like GPTBot or CCBot) and, if possible, explicitly allow them.'
+          description: 'Create or update /robots.txt. Do not block AI crawlers (GPTBot, ClaudeBot, PerplexityBot) unless necessary. Use Allow: / to explicitly permit crawling.',
+          links: [
+            { label: 'robots.txt spec', url: 'https://www.robotstxt.org/robotstxt.html' },
+            { label: 'Google crawler directives', url: 'https://developers.google.com/search/docs/crawling-indexing/robots/robots_txt' },
+          ],
         });
         break;
       case 'ai-seo':
-        const hasManifest = check.details?.includes('Found /.well-known/ai-plugin.json');
-        const hasAiSitemap = check.details?.includes('Found /ai-sitemap.xml');
-
-        if (!hasManifest) {
-          recommendations.push({
-            title: 'Add AI Plugin Manifest',
-            description: 'Create a `/.well-known/ai-plugin.json` file. This tells AI agents (like ChatGPT) how to interact with your site/API.'
-          });
-        }
-
-        if (!hasAiSitemap) {
-          recommendations.push({
-            title: 'Create AI Sitemap',
-            description: 'Add an `ai-sitemap.xml` to prioritize high-value content for agents, separate from your standard sitemap.'
-          });
-        }
-
-        if (hasManifest && hasAiSitemap) {
-          recommendations.push({
-            title: 'Optimize AI Metadata',
-            description: 'Ensure your meta descriptions are descriptive and concise for AI context.'
-          });
-        }
+        recommendations.push({
+          title: 'AI SEO',
+          description: check.recommendation ?? 'Create /sitemap.xml so crawlers can discover pages. Add <meta name="description" content="..."> (50+ chars) on each page for AI context.',
+          links: [
+            { label: 'Sitemaps.org protocol', url: 'https://www.sitemaps.org/protocol.html' },
+            { label: 'Meta description (MDN)', url: 'https://developer.mozilla.org/en-US/docs/Web/HTML/Element/meta/name/description' },
+          ],
+        });
         break;
       case 'performance':
         recommendations.push({
           title: 'Optimize Performance',
-          description: 'Your server response time is slow. AI agents have strict timeouts. Use caching, CDNs, or optimize your backend queries.'
+          description: 'Your server response time is slow. AI agents have strict timeouts. Improve TTFB with caching, CDNs, and optimized backend queries.',
+          links: [
+            { label: 'Web Vitals & TTFB', url: 'https://web.dev/ttfb/' },
+            { label: 'Caching strategies', url: 'https://web.dev/http-cache/' },
+          ],
         });
         break;
       case 'accessibility':
         recommendations.push({
           title: 'Fix Accessibility',
-          description: 'Agents rely on accessibility trees. Add alt text to images, use proper labels for buttons, and ensure a viewport meta tag exists.'
+          description: check.recommendation ?? 'Add <meta name="viewport" content="width=device-width"> and descriptive alt text to images. AI agents use the accessibility tree to understand your page.',
+          links: [
+            { label: 'Viewport meta tag (MDN)', url: 'https://developer.mozilla.org/en-US/docs/Web/HTML/Viewport_meta_tag' },
+            { label: 'Alt text best practices', url: 'https://www.w3.org/WAI/tutorials/images/decision-tree/' },
+          ],
         });
         break;
       case 'security':
         recommendations.push({
           title: 'Enforce HTTPS',
-          description: 'Serve your website over HTTPS. AI agents prioritize secure connections for data integrity.'
+          description: 'Serve your site over HTTPS. AI agents and users expect secure connections. HTTP is deprecated for production.',
+          links: [
+            { label: "Let's Encrypt (free SSL)", url: 'https://letsencrypt.org/' },
+            { label: 'Why HTTPS matters', url: 'https://web.dev/why-https-matters/' },
+          ],
         });
         break;
       case 'meta-tags':
         recommendations.push({
           title: 'Fix Meta Tags',
-          description: 'Ensure your `robots` meta tag uses `index`. Avoid `noai` and `noimageai` unless strictly necessary. Consider using the `gptbot` meta tag for explicit permission.'
+          description: 'Use <meta name="robots" content="index, follow"> to allow AI crawlers. Avoid noai and noimageai unless you have a specific reason to block.',
+          links: [
+            { label: 'Robots meta tag (MDN)', url: 'https://developer.mozilla.org/en-US/docs/Web/HTML/Element/meta/name/robots' },
+            { label: 'OpenAI GPTBot', url: 'https://platform.openai.com/docs/gptbot' },
+          ],
         });
         break;
       case 'content-density':
-        if (check.details?.includes('Client-Side Rendering (CSR) Detected')) {
-          recommendations.push({
-            title: 'Implement Server-Side Rendering (SSR)',
-            description: 'Your site appears to rely heavily on Client-Side Rendering. Many AI agents cannot execute JavaScript and see an empty page. Use SSR (Next.js, Nuxt) or Prerendering to serve static HTML.'
-          });
-        } else {
-          recommendations.push({
-            title: 'Improve Content Density',
-            description: 'Your page has a low text-to-code ratio. AI agents waste tokens parsing HTML bloat. Consider Server-Side Rendering (SSR) or reducing JavaScript reliance.'
-          });
-        }
+        recommendations.push({
+          title: 'Improve Content Density',
+          description: check.recommendation ?? 'Low text-to-HTML ratio wastes tokens. Use SSR or prerendering, and reduce unnecessary markup and scripts.',
+          links: [
+            { label: 'Next.js SSR', url: 'https://nextjs.org/docs/pages/building-your-application/rendering/server-side-rendering' },
+            { label: 'Nuxt SSR', url: 'https://nuxt.com/docs/guide/concepts/rendering' },
+          ],
+        });
         break;
       case 'link-health':
         recommendations.push({
           title: 'Fix Broken Links',
-          description: 'Some internal links on your page are broken. This traps AI agents and wastes their crawl budget. Ensure all links return a 200 OK status.'
+          description: 'Broken internal links trap AI crawlers. Fix hrefs, add redirects, or return 410 Gone for removed pages.',
+          links: [
+            { label: 'HTTP 410 Gone (MDN)', url: 'https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/410' },
+          ],
         });
         break;
       case 'readability':
         recommendations.push({
           title: 'Optimize Readability for AI',
-          description: 'Your content sentence structure is either too complex or too fragmented. Aim for clear, concise sentences (10-25 words) to maximize AI context retention.'
+          description: 'Aim for 10–25 words per sentence. Long or fragmented sentences reduce AI context retention and waste tokens.',
+          links: [
+            { label: 'Plain language guidelines', url: 'https://www.plainlanguage.gov/guidelines/concise/' },
+          ],
         });
         break;
     }
@@ -208,7 +279,7 @@ function getRecommendations(checks: CheckResult[], siteHealth?: SiteHealth) {
   return recommendations;
 }
 
-function generatePlainTextReport(data: ScanResponse, recommendations: { title: string; description: string; code?: string }[]): string {
+function generatePlainTextReport(data: ScanResponse, recommendations: { title: string; description: string; code?: string; links?: RecLink[] }[]): string {
   const date = new Date().toLocaleString();
   const line = '='.repeat(60);
   const dash = '-'.repeat(60);
@@ -230,11 +301,11 @@ ${dash}
   data.checks.forEach(check => {
     const statusIcon = check.status === 'pass' ? '[PASS]' : check.status === 'warn' ? '[WARN]' : '[FAIL]';
     txt += `${statusIcon} ${check.name}
-    Score:       ${check.score} points
-    Status:      ${check.status.toUpperCase()}
-    Description: ${check.description}
-    Details:     ${check.details || 'N/A'}
-
+    Score:         ${check.score} points
+    Status:        ${check.status.toUpperCase()}
+    Description:   ${check.description}
+    Details:       ${check.details || 'N/A'}
+${check.explanation ? `    Explanation:  ${check.explanation}\n` : ''}${check.recommendation ? `    Recommendation: ${check.recommendation}\n` : ''}
 `;
   });
 
@@ -248,6 +319,18 @@ ${dash}
     Blocked Pages:  ${data.siteHealth.pagesWithIssues.length}
 
 `;
+    if (data.siteHealth.scannedPageUrls?.length) {
+      txt += `Pages Checked:
+${data.siteHealth.scannedPageUrls.map(p => `    - ${p}`).join('\n')}
+
+`;
+    }
+    if (data.siteHealth.brokenLinksDetail?.length) {
+      txt += `Broken Links:
+${data.siteHealth.brokenLinksDetail.map(b => `    - ${b.url} (from ${b.sourcePage}, ${b.status === 'error' ? 'error' : `HTTP ${b.status}`})`).join('\n')}
+
+`;
+    }
     if (data.siteHealth.pagesWithIssues.length > 0) {
       txt += `Blocked Pages List:
 ${data.siteHealth.pagesWithIssues.map(p => `    - ${p}`).join('\n')}
@@ -267,6 +350,9 @@ ${dash}
     ${rec.description.split('\n').join('\n    ')}
 
 `;
+      if (rec.links?.length) {
+        txt += `    Learn more:\n${rec.links.map(l => `    - ${l.label}: ${l.url}`).join('\n')}\n\n`;
+      }
       if (rec.code) {
         txt += `    Code example:
 ${rec.code.split('\n').map(l => '    ' + l).join('\n')}
@@ -332,8 +418,79 @@ function SiteHealthOverview({ health }: { health: SiteHealth }) {
         </div>
       </div>
 
-      {/* Blocked Pages List */}
-      {health.pagesWithIssues.length > 0 && (
+      {/* Pages Scanned (which URLs were checked) */}
+      {(health.scannedPageUrls?.length ?? 0) > 0 && (
+        <div className="mt-4">
+          <button 
+            onClick={() => setIsExpanded(!isExpanded)}
+            className="flex items-center gap-2 text-sm font-medium text-zinc-700 hover:text-zinc-800 transition-colors w-full justify-between bg-zinc-100 p-3 rounded-lg border border-zinc-200"
+          >
+            <span className="flex items-center gap-2">
+              <Layers className="w-4 h-4" />
+              View {health.scannedPageUrls!.length} Pages Scanned
+            </span>
+            {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+          </button>
+          
+          {isExpanded && (
+            <div className="mt-2 space-y-2">
+              <div className="bg-white border border-zinc-200 rounded-lg overflow-hidden animate-in slide-in-from-top-2 fade-in">
+                <p className="px-4 py-2 text-xs font-medium text-zinc-500 bg-zinc-50 border-b border-zinc-100">Internal pages checked in this scan:</p>
+                <ul className="divide-y divide-zinc-100 max-h-60 overflow-y-auto">
+                  {health.scannedPageUrls!.map((pageUrl, i) => (
+                    <li key={i} className="px-4 py-3 text-sm text-zinc-600 font-mono break-all hover:bg-zinc-50">
+                      {pageUrl}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              {health.internalPageScans && health.internalPageScans.length > 0 && (
+                <div className="bg-white border border-zinc-200 rounded-lg overflow-hidden">
+                  <p className="px-4 py-2 text-xs font-medium text-zinc-600 bg-zinc-50 border-b border-zinc-100">Per-page compliance (meta tags + semantic HTML):</p>
+                  <ul className="divide-y divide-zinc-100 max-h-48 overflow-y-auto">
+                    {health.internalPageScans.map((scan, i) => (
+                      <li key={i} className="px-4 py-3 text-sm hover:bg-zinc-50">
+                        <span className="font-mono break-all text-zinc-700">{scan.url}</span>
+                        <span className="text-zinc-500 text-xs block mt-1">
+                          Meta: {scan.metaScore}/5 — Semantic: {scan.semanticScore}/10
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {health.brokenLinksDetail && health.brokenLinksDetail.length > 0 && (
+                <div className="bg-white border border-red-200 rounded-lg overflow-hidden">
+                  <p className="px-4 py-2 text-xs font-medium text-red-700 bg-red-50 border-b border-red-100">Broken links found:</p>
+                  <ul className="divide-y divide-zinc-100 max-h-48 overflow-y-auto">
+                    {health.brokenLinksDetail.map((bl, i) => (
+                      <li key={i} className="px-4 py-2 text-sm hover:bg-zinc-50">
+                        <span className="text-red-600 font-mono break-all">{bl.url}</span>
+                        <span className="text-zinc-500 text-xs block mt-0.5">from {bl.sourcePage} — {bl.status === 'error' ? 'Connection failed' : `HTTP ${bl.status}`}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {health.pagesWithIssues.length > 0 && (
+                <div className="bg-white border border-amber-200 rounded-lg overflow-hidden">
+                  <p className="px-4 py-2 text-xs font-medium text-amber-700 bg-amber-50 border-b border-amber-100">Blocked pages (noindex/noai):</p>
+                  <ul className="divide-y divide-zinc-100 max-h-40 overflow-y-auto">
+                    {health.pagesWithIssues.map((page, i) => (
+                      <li key={i} className="px-4 py-3 text-sm text-zinc-600 font-mono break-all hover:bg-zinc-50">
+                        {page}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Blocked Pages List (when no scannedPageUrls - backward compat) */}
+      {health.pagesWithIssues.length > 0 && !health.scannedPageUrls?.length && (
         <div className="mt-4">
           <button 
             onClick={() => setIsExpanded(!isExpanded)}
@@ -466,9 +623,18 @@ export function ResultsDashboard({ data }: ResultsDashboardProps) {
                         </span>
                       </h3>
                       <p className="text-sm text-zinc-500 mt-1">{check.description}</p>
+                      {check.explanation && (
+                        <p className="mt-2 text-sm text-zinc-600 leading-relaxed">{check.explanation}</p>
+                      )}
                       {check.details && (
                         <div className="mt-3 text-xs sm:text-sm bg-zinc-50 p-3 rounded-md font-mono text-zinc-600 border border-zinc-100 print:bg-white print:border-zinc-200 print:text-xs whitespace-pre-wrap overflow-x-auto">
                           {check.details}
+                        </div>
+                      )}
+                      {check.recommendation && (
+                        <div className="mt-3 p-3 rounded-md border-l-4 border-[#307351]/50 bg-[#307351]/5">
+                          <p className="text-xs font-semibold text-zinc-700 uppercase tracking-wide mb-1">Recommendation</p>
+                          <p className="text-sm text-zinc-700 leading-relaxed">{check.recommendation}</p>
                         </div>
                       )}
                     </div>
@@ -480,6 +646,59 @@ export function ResultsDashboard({ data }: ResultsDashboardProps) {
               </div>
             ))}
           </div>
+
+          {/* AI-Powered Improvements (SMART scan) */}
+          {data.smartRecommendations && data.smartRecommendations.length > 0 && (
+            <div className="bg-gradient-to-br from-purple-50 to-amber-50 rounded-xl sm:rounded-2xl p-4 sm:p-8 border border-purple-200/60 mb-6 sm:mb-8 print:bg-white print:border-zinc-200">
+              <h3 className="font-semibold text-zinc-900 mb-4 flex items-center gap-2">
+                <Sparkles className="w-5 h-5 text-purple-600" />
+                AI-Powered Improvements
+              </h3>
+              <ul className="space-y-4 sm:space-y-5 text-xs sm:text-sm">
+                {data.smartRecommendations.map((rec, i) => (
+                  <li key={i} className="flex flex-col gap-2 p-3 sm:p-4 bg-white/80 rounded-lg border border-purple-100 shadow-sm print:break-inside-avoid">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-medium text-zinc-900">{rec.checkId}</span>
+                      <span className="text-zinc-500">•</span>
+                      <span className="text-zinc-600">{rec.section}</span>
+                      <span
+                        className={clsx(
+                          "text-[10px] sm:text-xs px-2 py-0.5 rounded font-medium",
+                          rec.priority === 'high' && "bg-red-100 text-red-700",
+                          rec.priority === 'medium' && "bg-amber-100 text-amber-700",
+                          rec.priority === 'low' && "bg-zinc-200 text-zinc-600"
+                        )}
+                      >
+                        {rec.priority}
+                      </span>
+                    </div>
+                    <p className="text-zinc-600">{rec.issue}</p>
+                    <pre className="bg-zinc-100 p-3 rounded-md text-[10px] sm:text-xs font-mono overflow-x-auto border border-zinc-200 text-zinc-700 whitespace-pre-wrap">
+                      {rec.suggestedFix}
+                    </pre>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {data.smartRecommendations && data.smartRecommendations.length === 0 && data.smartMeta && (
+            <div className="bg-amber-50 rounded-xl sm:rounded-2xl p-4 sm:p-6 border border-amber-200 mb-6 sm:mb-8 print:bg-white print:border-zinc-200">
+              <h3 className="font-semibold text-zinc-900 mb-2 flex items-center gap-2">
+                <Sparkles className="w-5 h-5 text-amber-600" />
+                AI Recommendations Unavailable
+              </h3>
+              <p className="text-sm text-zinc-700">
+                Reason: <span className="font-mono">{data.smartMeta.status}</span>
+                {typeof data.smartMeta.durationMs === 'number' ? ` (${data.smartMeta.durationMs}ms)` : ''}
+              </p>
+              {data.smartMeta.detail && (
+                <p className="mt-2 text-xs text-zinc-600 font-mono whitespace-pre-wrap break-all">
+                  {data.smartMeta.detail}
+                </p>
+              )}
+            </div>
+          )}
 
           {/* Recommendations */}
           <div className="bg-zinc-50 rounded-xl sm:rounded-2xl p-4 sm:p-8 border border-zinc-200 print:bg-white print:border-none">
@@ -493,6 +712,22 @@ export function ResultsDashboard({ data }: ResultsDashboardProps) {
                   <div className="w-full">
                     <span className="font-bold text-zinc-900 block mb-0.5">{rec.title}</span>
                     <span className="leading-relaxed block mb-2">{rec.description}</span>
+                    {rec.links && rec.links.length > 0 && (
+                      <div className="flex flex-wrap gap-2 mb-2">
+                        {rec.links.map((link, j) => (
+                          <a
+                            key={j}
+                            href={link.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-xs font-medium text-[#307351] hover:text-[#307351]/80 hover:underline"
+                          >
+                            <ExternalLink className="w-3 h-3" />
+                            {link.label}
+                          </a>
+                        ))}
+                      </div>
+                    )}
                     {rec.code && (
                       <pre className="bg-zinc-100 p-3 rounded-md text-[10px] sm:text-xs font-mono overflow-x-auto border border-zinc-200 text-zinc-700 print:bg-white print:border-zinc-300 print:whitespace-pre-wrap -mx-1 sm:mx-0">
                         {rec.code}

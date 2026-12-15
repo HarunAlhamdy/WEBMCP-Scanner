@@ -3,6 +3,47 @@
  */
 
 import React, { useState } from 'react';
+import { withUtmParams } from '../lib/url';
+
+const FAQ_SCHEMA = {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "What is WebMCP?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "WebMCP is a standardized way for websites to \"talk\" directly to AI agents. Instead of an AI guessing how your site works by scraping code, WebMCP provides a clear Tool Contract that defines specific actions (searching, booking, filtering) for the AI to perform with 100% precision."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Is WebMCP compliance mandatory?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No. Standard browsing remains unchanged. However, non-compliant sites are often slower or more expensive for AI agents to navigate, potentially leading to errors during complex tasks like shopping or booking."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Is WebMCP a security risk?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "WebMCP is often more secure. Traditional AI scrapers must see the whole screen. With WebMCP, you define exactly which tools are exposed, keeping sensitive data private from the agent's visual processing."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can AI agents act without permission on WebMCP sites?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No. WebMCP respects all existing authentication (logins, 2FA). The AI acts as a power user within your authorized session permissions."
+      }
+    }
+  ]
+};
+import { motion, AnimatePresence } from 'motion/react';
 import { ChevronDown, ChevronUp, Code, Database } from 'lucide-react';
 import { clsx } from 'clsx';
 
@@ -78,11 +119,21 @@ function FaqItem({ q, a, open }: { q: string; a: string; open: boolean }) {
           <ChevronDown className="w-5 h-5 text-zinc-400 shrink-0" />
         )}
       </button>
+      <AnimatePresence>
       {isOpen && (
-        <div className="px-4 pb-4 pt-0 border-t border-zinc-100">
-          <p className="text-zinc-600 text-sm leading-relaxed">{a}</p>
-        </div>
+        <motion.div
+          initial={{ height: 0, opacity: 0 }}
+          animate={{ height: 'auto', opacity: 1 }}
+          exit={{ height: 0, opacity: 0 }}
+          transition={{ duration: 0.2 }}
+          className="overflow-hidden"
+        >
+          <div className="px-4 pb-4 pt-0 border-t border-zinc-100">
+            <p className="text-zinc-600 text-sm leading-relaxed">{a}</p>
+          </div>
+        </motion.div>
       )}
+      </AnimatePresence>
     </div>
   );
 }
@@ -90,6 +141,7 @@ function FaqItem({ q, a, open }: { q: string; a: string; open: boolean }) {
 export function AboutPage() {
   return (
     <div className="min-h-screen bg-zinc-50/80 text-zinc-900">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(FAQ_SCHEMA) }} />
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
         <header className="mb-12">
           <img
@@ -149,7 +201,7 @@ export function AboutPage() {
             {STATS.map((stat, i) => (
               <div
                 key={i}
-                className="bg-white p-4 rounded-lg text-center border-t-4 border-[#957fef] shadow-sm"
+                className="bg-white p-4 rounded-lg text-center border-t-4 border-[#957fef] shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
               >
                 <div className="text-2xl font-extrabold text-[#957fef]">{stat.value}</div>
                 <div className="text-xs text-zinc-500 mt-1">{stat.label}</div>
@@ -166,7 +218,7 @@ export function AboutPage() {
               </thead>
               <tbody>
                 {BENEFITS.map((row, i) => (
-                  <tr key={i} className="border-t border-zinc-100">
+                  <tr key={i} className="border-t border-zinc-100 transition-colors hover:bg-zinc-50">
                     <td className="px-4 py-3 font-medium text-zinc-900">{row.title}</td>
                     <td className="px-4 py-3 text-zinc-600">{row.desc}</td>
                   </tr>
@@ -182,7 +234,10 @@ export function AboutPage() {
           </h2>
           <ul className="space-y-2">
             {USE_CASES.map((item, i) => (
-              <li key={i} className="flex gap-2">
+              <li
+                key={i}
+                className="flex gap-2 rounded-lg border border-zinc-200 bg-white px-3 py-2 transition-all duration-200 hover:border-[#957fef]/50 hover:shadow-sm"
+              >
                 <span className="text-[#957fef] font-bold shrink-0">•</span>
                 <span><strong>{item.title}:</strong> {item.desc}</span>
               </li>
@@ -194,6 +249,13 @@ export function AboutPage() {
           <h2 className="text-xl font-bold text-zinc-900 border-b-2 border-zinc-200 pb-2 mb-6">
             Privacy & Security
           </h2>
+          <p className="text-sm text-zinc-600 mb-6 max-w-2xl">
+            For a full statement on data practices, see our{' '}
+            <a href="/privacy" className="text-[#957fef] hover:text-[#712f79] font-medium">
+              Privacy Policy
+            </a>
+            .
+          </p>
           {FAQ_ITEMS[1].items.map((item) => (
             <div key={item.q}>
               <FaqItem q={item.q} a={item.a} open={false} />
@@ -215,7 +277,7 @@ export function AboutPage() {
               Add attributes to existing forms to make them AI-discoverable.
             </p>
             <pre className="bg-[#1c110a] text-[#e5e5e5] p-4 rounded-lg overflow-x-auto text-xs sm:text-sm font-mono">
-{`<form webmcp-tool="book_appointment" 
+              {`<form webmcp-tool="book_appointment" 
       webmcp-description="Books a dental cleaning">
   <input type="date" name="appt_date" webmcp-desc="The date">
   <button type="submit">Book Now</button>
@@ -232,7 +294,7 @@ export function AboutPage() {
               Register complex functions directly to the browser agent.
             </p>
             <pre className="bg-[#1c110a] text-[#e5e5e5] p-4 rounded-lg overflow-x-auto text-xs sm:text-sm font-mono">
-{`window.webMCP.registerTool({
+              {`window.webMCP.registerTool({
   name: "calculate_shipping",
   description: "Calculates cost based on weight and zip.",
   parameters: {
@@ -252,7 +314,16 @@ export function AboutPage() {
 
         <footer className="pt-8 border-t border-zinc-200">
           <p className="text-sm text-zinc-500">
-            WebMCP is a W3C incubation project supported by major AI and browser vendors. Technical docs available on the official WebMCP GitHub.
+            WebMCP is a W3C incubation project supported by major AI and browser vendors. Technical docs available on the{' '}
+            <a
+              href={withUtmParams('https://github.com/webmachinelearning/webmcp', 'about')}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[#957fef] hover:text-[#712f79] hover:underline font-medium"
+            >
+              official WebMCP GitHub
+            </a>
+            .
           </p>
         </footer>
       </div>

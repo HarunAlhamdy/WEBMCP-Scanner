@@ -1,10 +1,26 @@
+# WebMCP Scan — Free AI Agent Readiness Scanner
+# Check if your website is ready for ChatGPT, Claude, Perplexity
+# https://webmcpscan.com
+
 User-agent: *
 Allow: /
 
 User-agent: GPTBot
 Allow: /
 
+User-agent: ClaudeBot
+Allow: /
+
 User-agent: CCBot
 Allow: /
 
-Sitemap: https://ais-pre-7eb4g3zmhtm5mpmv3bh27q-191163394843.europe-west2.run.app/sitemap.xml
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+User-agent: Googlebot
+Allow: /
+
+Sitemap: https://webmcpscan.com/sitemap.xml

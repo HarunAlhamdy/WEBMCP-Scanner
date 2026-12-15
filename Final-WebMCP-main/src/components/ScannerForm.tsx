@@ -1,45 +1,89 @@
-import React, { useState } from 'react';
-import { Search, Loader2, Globe, Shield, Layers, Lock, Zap } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { Search, Loader2, Shield, Lock, Zap, Sparkles } from 'lucide-react';
 import { clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 
-interface ScannerFormProps {
-  onScan: (url: string | string[], options?: { authToken?: string }) => void;
-  isLoading: boolean;
+const LOAD_BAR_DURATION_MS = 7000; // Target fill time; snaps to 100% when scan completes
+
+function easeOutCubic(t: number): number {
+  return 1 - Math.pow(1 - t, 3);
 }
 
-export function ScannerForm({ onScan, isLoading }: ScannerFormProps) {
+interface ScannerFormProps {
+  onScan: (url: string | string[], options?: { authToken?: string; advanced?: boolean; smart?: boolean; privateScan?: boolean }) => void;
+  isLoading: boolean;
+  onDesktopClick?: () => void;
+}
+
+type ProtocolChoice = 'https' | 'http' | 'both';
+
+export function ScannerForm({ onScan, isLoading, onDesktopClick }: ScannerFormProps) {
   const [url, setUrl] = useState('');
-  const [showProtocolPrompt, setShowProtocolPrompt] = useState(false);
-  const [candidateUrl, setCandidateUrl] = useState('');
-  const [mode, setMode] = useState<'standard' | 'advanced'>('standard');
+  const [protocolChoice, setProtocolChoice] = useState<ProtocolChoice>('https');
+  const [mode, setMode] = useState<'standard' | 'advanced' | 'smart'>('standard');
   const [authToken, setAuthToken] = useState('');
+  const [privateScan, setPrivateScan] = useState(false);
+  const [loadProgress, setLoadProgress] = useState(0);
+  const loadStartRef = useRef<number | null>(null);
+  const rafRef = useRef<number>(0);
+
+  useEffect(() => {
+    if (isLoading) {
+      loadStartRef.current = performance.now();
+      const tick = (now: number) => {
+        const start = loadStartRef.current ?? now;
+        const elapsed = now - start;
+        const t = Math.min(elapsed / LOAD_BAR_DURATION_MS, 1);
+        setLoadProgress(easeOutCubic(t) * 95);
+        if (t < 1) rafRef.current = requestAnimationFrame(tick);
+      };
+      rafRef.current = requestAnimationFrame(tick);
+      return () => cancelAnimationFrame(rafRef.current);
+    } else {
+      setLoadProgress(100);
+      const t = setTimeout(() => setLoadProgress(0), 400);
+      return () => clearTimeout(t);
+    }
+  }, [isLoading]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!url) return;
 
-    // Check for protocol
+    const options =
+      mode === 'smart'
+        ? { authToken, advanced: true, smart: true, scanType: 'smart' as const, privateScan }
+        : mode === 'advanced'
+          ? { authToken, advanced: true, smart: false, scanType: 'advanced' as const, privateScan }
+          : { authToken, advanced: false, smart: false, scanType: 'regular' as const, privateScan };
+
     if (!url.match(/^https?:\/\//i)) {
-      setCandidateUrl(url);
-      setShowProtocolPrompt(true);
-      return;
-    }
-
-    onScan(url, mode === 'advanced' ? { authToken } : undefined);
-  };
-
-  const handleProtocolSelect = (type: 'https' | 'http' | 'both') => {
-    setShowProtocolPrompt(false);
-    const options = mode === 'advanced' ? { authToken } : undefined;
-    if (type === 'both') {
-      onScan([`https://${candidateUrl}`, `http://${candidateUrl}`], options);
+      if (protocolChoice === 'both') {
+        onScan([`https://${url}`, `http://${url}`], options);
+      } else {
+        onScan(`${protocolChoice}://${url}`, options);
+      }
     } else {
-      onScan(`${type}://${candidateUrl}`, options);
+      onScan(url, options);
     }
   };
 
-  const featureList = mode === 'advanced' ? (
+  const featureList = mode === 'smart' ? (
+    <>
+      <li className="flex items-start gap-2">
+        <span className="text-amber-400 mt-0.5">•</span>
+        <span><strong>All Advanced:</strong> Deep crawl, broken links, accessibility, AI SEO.</span>
+      </li>
+      <li className="flex items-start gap-2">
+        <span className="text-purple-400 mt-0.5">•</span>
+        <span><strong>AI-Powered Recommendations:</strong> Personalized code-level fixes from Gemini.</span>
+      </li>
+      <li className="flex items-start gap-2">
+        <span className="text-zinc-500 mt-0.5">•</span>
+        <span className="text-zinc-400 italic">2 SMART scans per day.</span>
+      </li>
+    </>
+  ) : mode === 'advanced' ? (
     <>
       <li className="flex items-start gap-2">
         <span className="text-amber-400 mt-0.5">•</span>
@@ -117,27 +161,111 @@ export function ScannerForm({ onScan, isLoading }: ScannerFormProps) {
               <Zap className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-amber-400 fill-amber-400" />
               Advanced Scan
             </button>
+            <button
+              onClick={() => setMode('smart')}
+              className={clsx(
+                "px-4 sm:px-6 py-1.5 sm:py-2 rounded-full text-xs sm:text-sm font-medium transition-all relative z-10 flex items-center gap-1.5 sm:gap-2",
+                mode === 'smart'
+                  ? "bg-gradient-to-r from-purple-600 to-amber-500 text-white shadow-[0_0_12px_rgba(147,51,234,0.4)]"
+                  : "text-zinc-500 hover:text-zinc-700"
+              )}
+            >
+              <Sparkles className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-amber-400 fill-amber-400" />
+              SMART Scan
+              <span className="bg-amber-400/90 text-zinc-900 text-[10px] px-1.5 py-0.5 rounded font-bold">AI</span>
+            </button>
           </div>
         </div>
+
+        {onDesktopClick && (
+          <p className="text-center text-xs text-zinc-500 mb-2">
+            Advanced & SMART with unlimited scans —{' '}
+            <button type="button" onClick={onDesktopClick} className="text-[#957fef] hover:underline font-medium">
+              get the desktop app
+            </button>
+          </p>
+        )}
 
         {/* Features - between toggle and URL input */}
         <div className={clsx(
           "mb-4 rounded-lg border p-3 sm:p-4 shadow-sm",
-          mode === 'advanced' ? "bg-zinc-900/5 border-zinc-200" : "bg-zinc-50/80 border-zinc-200"
+          mode === 'smart' ? "bg-gradient-to-br from-purple-50 to-amber-50 border-purple-200/60" : mode === 'advanced' ? "bg-zinc-900/5 border-zinc-200" : "bg-zinc-50/80 border-zinc-200"
         )}>
-          <h3 className={clsx("font-semibold mb-2 flex items-center gap-2 text-xs sm:text-sm", mode === 'advanced' ? "text-zinc-800" : "text-zinc-700")}>
-            {mode === 'advanced' ? <Zap className="w-4 h-4 text-amber-500 fill-amber-500" /> : <Shield className="w-4 h-4 text-[#957fef]" />}
-            {mode === 'advanced' ? 'Advanced scan features(All Standard Features Plus: ) ( All Standard Features + )' : 'Standard Scan Features'}
+          <h3 className={clsx("font-semibold mb-2 flex items-center gap-2 text-xs sm:text-sm", mode === 'smart' ? "text-purple-800" : mode === 'advanced' ? "text-zinc-800" : "text-zinc-700")}>
+            {mode === 'smart' ? <Sparkles className="w-4 h-4 text-purple-600" /> : mode === 'advanced' ? <Zap className="w-4 h-4 text-amber-500 fill-amber-500" /> : <Shield className="w-4 h-4 text-[#957fef]" />}
+            {mode === 'smart' ? 'AI-Powered SMART Scan (Premium)' : mode === 'advanced' ? 'Advanced Scan Features (All Standard +)' : 'Standard Scan Features'}
           </h3>
           <ul className="space-y-1.5 text-xs sm:text-sm text-zinc-600 grid grid-cols-1 sm:grid-cols-2 gap-x-4 sm:gap-x-6">
             {featureList}
           </ul>
         </div>
 
-        <form onSubmit={handleSubmit} className="relative group space-y-4">
+        <form
+          onSubmit={handleSubmit}
+          className="relative group space-y-4"
+          // @ts-ignore - WebMCP declarative attributes for AI agent discovery
+          toolname="scan-website"
+          tooldescription="Scan a website URL for WebMCP readiness and AI agent compatibility. Enter a URL and submit to receive a structured readiness score."
+        >
+          {/* Protocol toggle - used when URL has no scheme (above URL input) */}
+          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-3">
+            <span className="text-xs text-zinc-500 shrink-0">Protocol (when URL has no scheme):</span>
+            <div className="flex bg-zinc-100 p-1 rounded-lg inline-flex gap-1" role="group" aria-label="Protocol choice">
+              <button
+                type="button"
+                onClick={() => setProtocolChoice('https')}
+                aria-pressed={protocolChoice === 'https'}
+                aria-label="Use HTTPS"
+                className={clsx(
+                  "px-3 py-1.5 rounded-md text-xs font-medium transition-all",
+                  protocolChoice === 'https'
+                    ? "bg-white text-[#712f79] shadow-sm border border-[#957fef]/30"
+                    : "text-zinc-500 hover:text-zinc-700"
+                )}
+              >
+                HTTPS
+              </button>
+              <button
+                type="button"
+                onClick={() => setProtocolChoice('http')}
+                aria-pressed={protocolChoice === 'http'}
+                aria-label="Use HTTP"
+                className={clsx(
+                  "px-3 py-1.5 rounded-md text-xs font-medium transition-all",
+                  protocolChoice === 'http'
+                    ? "bg-white text-zinc-900 shadow-sm border border-zinc-200"
+                    : "text-zinc-500 hover:text-zinc-700"
+                )}
+              >
+                HTTP
+              </button>
+              <button
+                type="button"
+                onClick={() => setProtocolChoice('both')}
+                aria-pressed={protocolChoice === 'both'}
+                aria-label="Scan both HTTP and HTTPS"
+                className={clsx(
+                  "px-3 py-1.5 rounded-md text-xs font-medium transition-all",
+                  protocolChoice === 'both'
+                    ? "bg-white text-[#307351] shadow-sm border border-[#307351]/30"
+                    : "text-zinc-500 hover:text-zinc-700"
+                )}
+              >
+                Scan Both
+              </button>
+            </div>
+          </div>
+
           <div className="relative">
-            <div className="absolute -inset-1 bg-gradient-to-r from-[#957fef] via-[#712f79] to-[#307351] rounded-lg blur opacity-25 group-hover:opacity-75 transition duration-1000 group-hover:duration-200"></div>
-            <div className="relative flex flex-col sm:flex-row items-stretch sm:items-center bg-white rounded-lg p-2 shadow-xl ring-1 ring-zinc-900/5 gap-2">
+            <div
+              className={clsx(
+                "absolute -inset-1 rounded-lg blur transition duration-700",
+                mode === 'smart'
+                  ? "bg-gradient-to-r from-purple-500 via-[#712f79] to-amber-500 opacity-30 group-hover:opacity-70"
+                  : "opacity-0"
+              )}
+            ></div>
+            <div className="relative flex flex-col sm:flex-row items-stretch sm:items-center bg-white rounded-lg p-2 shadow-xl ring-1 ring-zinc-900/5 gap-2 overflow-hidden">
               <div className="flex items-center flex-1 min-w-0">
                 <div className="pl-2 sm:pl-4 pr-2 text-zinc-400 shrink-0">
                   <Search className="w-4 h-4 sm:w-5 sm:h-5" />
@@ -159,23 +287,51 @@ export function ScannerForm({ onScan, isLoading }: ScannerFormProps) {
                   "w-full sm:w-auto sm:ml-2 px-4 sm:px-6 py-2.5 sm:py-2.5 rounded-md font-medium text-white transition-all flex items-center justify-center gap-2 shrink-0",
                   isLoading 
                     ? "bg-zinc-400 cursor-not-allowed" 
-                    : mode === 'advanced' ? "bg-zinc-900 hover:bg-zinc-800 shadow-lg hover:shadow-xl" : "bg-[#957fef] hover:bg-[#712f79] shadow-lg hover:shadow-xl"
+                    : mode === 'smart'
+                      ? "bg-gradient-to-r from-purple-600 to-amber-500 hover:from-purple-700 hover:to-amber-600 shadow-lg hover:shadow-xl"
+                      : mode === 'advanced'
+                        ? "bg-zinc-900 hover:bg-zinc-800 shadow-lg hover:shadow-xl"
+                        : "bg-[#957fef] hover:bg-[#712f79] shadow-lg hover:shadow-xl"
                 )}
               >
                 {isLoading ? (
                   <Loader2 className="w-5 h-5 animate-spin" />
                 ) : (
                   <>
+                    {mode === 'smart' && <Sparkles className="w-4 h-4" />}
                     {mode === 'advanced' && <Lock className="w-4 h-4" />}
                     Scan Now
                   </>
                 )}
               </button>
+              {/* Gradient load bar along bottom edge - fills left-to-right with ease-out */}
+              {(isLoading || loadProgress > 0) && (
+                <div
+                  className="absolute bottom-0 left-0 right-0 h-1 rounded-b-lg bg-zinc-200/80 overflow-hidden"
+                  aria-hidden
+                >
+                  <div
+                    className="h-full bg-gradient-to-r from-[#957fef] via-[#712f79] to-[#307351] transition-[width] duration-150 ease-out"
+                    style={{ width: `${loadProgress}%` }}
+                  />
+                </div>
+              )}
             </div>
           </div>
 
+          {/* Private scan */}
+          <label className="flex items-center gap-2 cursor-pointer text-sm text-zinc-600">
+            <input
+              type="checkbox"
+              checked={privateScan}
+              onChange={(e) => setPrivateScan(e.target.checked)}
+              className="rounded border-zinc-300 text-[#957fef] focus:ring-[#957fef]"
+            />
+            <span>Private scan — don&apos;t add my site to the leaderboard</span>
+          </label>
+
           {/* Premium Auth Input */}
-          {mode === 'advanced' && (
+          {(mode === 'advanced' || mode === 'smart') && (
             <div className="animate-in fade-in slide-in-from-top-2">
               <div className="bg-zinc-50 border border-zinc-200 rounded-lg p-4">
                 <label className="block text-sm font-medium text-zinc-700 mb-2 flex items-center gap-2">
@@ -204,48 +360,6 @@ export function ScannerForm({ onScan, isLoading }: ScannerFormProps) {
           Checks for WebMCP compliance, AI-readiness, and semantic structure.
           <span className="ml-1 text-xs opacity-75">Rate limit: 10 scans per 15 minutes.</span>
         </p>
-
-        {/* Protocol Selection Modal */}
-        {showProtocolPrompt && (
-          <div className="absolute top-full left-0 right-0 mt-4 p-4 sm:p-6 bg-white rounded-xl shadow-2xl border border-zinc-200 z-50 animate-in fade-in slide-in-from-top-2 max-h-[85vh] overflow-y-auto">
-            <h3 className="text-base sm:text-lg font-semibold text-zinc-900 mb-2">Select Protocol</h3>
-            <p className="text-zinc-500 mb-4 text-sm">
-              You didn't specify a protocol. Which version of <strong>{candidateUrl}</strong> would you like to scan?
-            </p>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-3">
-              <button
-                onClick={() => handleProtocolSelect('https')}
-                className="flex flex-col items-center justify-center p-4 rounded-lg bg-[#957fef]/10 hover:bg-[#957fef]/20 border border-[#957fef]/30 transition-colors"
-              >
-                <Shield className="w-6 h-6 text-[#957fef] mb-2" />
-                <span className="font-medium text-[#712f79]">HTTPS</span>
-                <span className="text-xs text-[#957fef] mt-1">Recommended</span>
-              </button>
-              <button
-                onClick={() => handleProtocolSelect('http')}
-                className="flex flex-col items-center justify-center p-4 rounded-lg bg-zinc-50 hover:bg-zinc-100 border border-zinc-200 transition-colors"
-              >
-                <Globe className="w-6 h-6 text-zinc-600 mb-2" />
-                <span className="font-medium text-zinc-900">HTTP</span>
-                <span className="text-xs text-zinc-500 mt-1">Legacy</span>
-              </button>
-              <button
-                onClick={() => handleProtocolSelect('both')}
-                className="flex flex-col items-center justify-center p-4 rounded-lg bg-[#307351]/10 hover:bg-[#307351]/20 border border-[#307351]/30 transition-colors"
-              >
-                <Layers className="w-6 h-6 text-[#307351] mb-2" />
-                <span className="font-medium text-[#307351]">Scan Both</span>
-                <span className="text-xs text-[#307351] mt-1">Comprehensive</span>
-              </button>
-            </div>
-            <button 
-              onClick={() => setShowProtocolPrompt(false)}
-              className="mt-4 w-full py-2 text-sm text-zinc-500 hover:text-zinc-700"
-            >
-              Cancel
-            </button>
-          </div>
-        )}
       </div>
     </div>
   );

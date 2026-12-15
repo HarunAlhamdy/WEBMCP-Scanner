@@ -14,6 +14,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ScanRequestSchema = z.object({
   url: z.string().url(),
   authToken: z.string().optional(),
+  advanced: z.boolean().optional(),
 });
 
 interface CheckResult {
@@ -25,10 +26,27 @@ interface CheckResult {
   details?: string;
 }
 
+interface BrokenLinkInfo {
+  url: string;
+  sourcePage: string;
+  status: number | 'error';
+}
+
+interface InternalPageScan {
+  url: string;
+  metaScore: number;
+  semanticScore: number;
+  metaDetails: string;
+  semanticDetails: string;
+}
+
 interface SiteHealth {
   totalPagesScanned: number;
   totalBrokenLinks: number;
   pagesWithIssues: string[];
+  scannedPageUrls: string[];
+  brokenLinksDetail: BrokenLinkInfo[];
+  internalPageScans?: InternalPageScan[];
 }
 
 interface ScanResponse {
@@ -490,11 +508,11 @@ async function checkContentDensity(html: string, text: string): Promise<CheckRes
   };
 }
 
-async function checkLinkHealth(baseUrl: string, html: string, authToken?: string): Promise<CheckResult> {
+async function checkLinkHealth(baseUrl: string, html: string, authToken?: string, isAdvanced?: boolean): Promise<CheckResult> {
   const $ = cheerio.load(html);
   const links: string[] = [];
   const baseHost = new URL(baseUrl).hostname;
-  const headers: Record<string, string> = {};
+  const headers: Record<string, string> = { 'User-Agent': 'WebMCP-Scanner/1.0 (AI-Compatibility-Check)' };
   if (authToken) headers['Authorization'] = authToken;
 
   $('a[href]').each((i, el) => {
@@ -510,14 +528,16 @@ async function checkLinkHealth(baseUrl: string, html: string, authToken?: string
       } catch {}
   });
   
+  const modeLabel = isAdvanced ? 'Advanced mode' : 'Standard mode';
+
   if (links.length === 0) {
       return {
           id: 'link-health',
           name: 'Link Health',
-          description: 'Checks validity of internal links.',
+          description: `${modeLabel}: Checks validity of internal links.`,
           status: 'pass',
           score: 10,
-          details: 'No internal links found to check.'
+          details: `No internal links found to check on ${baseUrl}`
       };
   }
   
@@ -538,14 +558,15 @@ async function checkLinkHealth(baseUrl: string, html: string, authToken?: string
   
   const score = Math.max(0, 10 - (broken * 2));
   const summary = broken === 0 ? `All ${links.length} checked links are working.` : `${broken}/${links.length} links returned errors.`;
-  
+  const sourceNote = `Links checked from: ${baseUrl}`;
+
   return {
       id: 'link-health',
       name: 'Link Health',
-      description: 'Checks if first 5 internal links are accessible.',
+      description: `${modeLabel}: Checks internal links from the scanned page.`,
       status: broken === 0 ? 'pass' : broken < 3 ? 'warn' : 'fail',
       score,
-      details: `${summary}\n\n${results.join('\n')}`
+      details: `${sourceNote}\n\n${summary}\n\n${results.join('\n')}`
   };
 }
 
@@ -699,12 +720,17 @@ async function checkMetaTags(html: string): Promise<CheckResult> {
   
   // Robots
   if (robots.includes('noai') || robots.includes('noimageai')) {
+    score += 0;
     details.push('⛔ "robots" meta tag blocks AI (noai/noimageai).');
   } else if (robots.includes('noindex')) {
-     details.push('⚠️ "robots" meta tag blocks indexing (noindex).');
-  } else {
+    score += 0;
+    details.push('⚠️ "robots" meta tag blocks indexing (noindex).');
+  } else if (robots.length > 0) {
     score += 3;
-    details.push('✅ "robots" meta tag allows indexing.');
+    details.push('✅ "robots" meta tag explicitly allows indexing.');
+  } else {
+    score += 0;
+    details.push('No robots meta tag (no explicit allow or block). Add one to clearly permit AI crawlers.');
   }
 
   // GPTBot
@@ -807,8 +833,8 @@ async function checkAiSeo(baseUrl: string, html: string, authToken?: string): Pr
   };
 }
 
-// Deep Crawl Helper
-async function performDeepCrawl(startUrl: string, authToken: string): Promise<SiteHealth> {
+// Deep Crawl Helper - scans internal pages and runs compliance checks
+async function performDeepCrawl(startUrl: string, authToken?: string): Promise<SiteHealth> {
     const visited = new Set<string>();
     const queue = [startUrl];
     const maxPages = 10;
@@ -816,18 +842,24 @@ async function performDeepCrawl(startUrl: string, authToken: string): Promise<Si
     
     let totalBrokenLinks = 0;
     const pagesWithIssues: string[] = [];
+    const brokenLinksDetail: BrokenLinkInfo[] = [];
+    const internalPageScans: InternalPageScan[] = [];
     
     const baseHost = new URL(startUrl).hostname;
+    const headers: Record<string, string> = { 'User-Agent': 'WebMCP-Scanner/1.0 (AI-Compatibility-Check)' };
+    if (authToken && authToken.trim()) {
+        headers['Authorization'] = authToken;
+    }
 
     async function processUrl(url: string) {
         if (visited.has(url) || visited.size >= maxPages) return;
         visited.add(url);
 
         try {
-            const headers: Record<string, string> = { 'Authorization': authToken };
             const response = await fetchWithTimeout(url, { headers });
             if (!response.ok) {
-                totalBrokenLinks++; // Treat the page itself as a broken link if it fails
+                totalBrokenLinks++;
+                brokenLinksDetail.push({ url, sourcePage: url, status: response.status });
                 return;
             }
             
@@ -854,25 +886,46 @@ async function performDeepCrawl(startUrl: string, authToken: string): Promise<Si
                 });
             }
 
-            // Check links on this page (simplified version of checkLinkHealth)
+            // Check internal links on this page
             const pageLinks: string[] = [];
             $('a[href]').each((i, el) => {
                 if (pageLinks.length >= 5) return false;
                 const href = $(el).attr('href');
-                if (href && !href.startsWith('#')) {
-                    try { pageLinks.push(new URL(href, url).toString()); } catch {}
+                if (href && !href.startsWith('#') && !href.startsWith('mailto:') && !href.startsWith('tel:')) {
+                    try {
+                        const absolute = new URL(href, url);
+                        if (absolute.hostname === baseHost) {
+                            pageLinks.push(absolute.toString());
+                        }
+                    } catch {}
                 }
             });
 
-            // Check a sample of links on this page
             for (const link of pageLinks) {
-                 try {
-                     const res = await fetchWithTimeout(link, { method: 'HEAD', headers }, 2000);
-                     if (!res.ok) totalBrokenLinks++;
-                 } catch {
-                     totalBrokenLinks++;
-                 }
+                try {
+                    const res = await fetchWithTimeout(link, { method: 'HEAD', headers }, 2000);
+                    if (!res.ok) {
+                        totalBrokenLinks++;
+                        brokenLinksDetail.push({ url: link, sourcePage: url, status: res.status });
+                    }
+                } catch {
+                    totalBrokenLinks++;
+                    brokenLinksDetail.push({ url: link, sourcePage: url, status: 'error' });
+                }
             }
+
+            // Run compliance checks on this internal page
+            const [metaResult, semanticResult] = await Promise.all([
+                checkMetaTags(html),
+                checkSemanticHtml(html)
+            ]);
+            internalPageScans.push({
+                url,
+                metaScore: metaResult.score,
+                semanticScore: semanticResult.score,
+                metaDetails: metaResult.details || '',
+                semanticDetails: semanticResult.details || ''
+            });
 
         } catch (e) {
             // Ignore crawl errors
@@ -888,7 +941,10 @@ async function performDeepCrawl(startUrl: string, authToken: string): Promise<Si
     return {
         totalPagesScanned: visited.size,
         totalBrokenLinks,
-        pagesWithIssues
+        pagesWithIssues,
+        scannedPageUrls: Array.from(visited),
+        brokenLinksDetail,
+        internalPageScans
     };
 }
 
@@ -918,7 +974,7 @@ async function startServer() {
   // API Routes
   app.post('/api/scan', async (req, res) => {
     try {
-      const { url, authToken } = ScanRequestSchema.parse(req.body);
+      const { url, authToken, advanced } = ScanRequestSchema.parse(req.body);
       
       // SSRF Check
       if (!isSafeUrl(url)) {
@@ -949,6 +1005,7 @@ async function startServer() {
       const tokenEstimate = Math.ceil(agentText.length / 4);
 
       // 2. Run Checks Parallel
+      const isAdvanced = advanced === true;
       const [robots, llms, manifest, semantic, structured, perf, a11y, aiSeo, metaTags, contentDensity, linkHealth, readability] = await Promise.all([
           checkRobotsTxt(url, authToken),
           checkLlmsTxt(url, authToken),
@@ -960,13 +1017,13 @@ async function startServer() {
           checkAiSeo(url, html, authToken),
           checkMetaTags(html),
           checkContentDensity(html, agentText),
-          checkLinkHealth(url, html, authToken),
+          checkLinkHealth(url, html, authToken, isAdvanced),
           checkReadability(agentText)
         ]);
 
-      // 3. Deep Crawl (Advanced Mode Only)
+      // 3. Deep Crawl (Advanced Mode Only) - scans internal pages
       let siteHealth: SiteHealth | undefined;
-      if (authToken) {
+      if (isAdvanced) {
           siteHealth = await performDeepCrawl(url, authToken);
       }
 

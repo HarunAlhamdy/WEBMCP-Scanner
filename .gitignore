@@ -1,9 +1,12 @@
 node_modules/
 dist/
-build/
+lib/
 .env
+.env.*
+!.env.example
 *.local
-.firebase/
 .DS_Store
-*.log
-functions/lib/
+firebase-debug.log
+firebase-debug.*.log
+.vite/
+coverage/

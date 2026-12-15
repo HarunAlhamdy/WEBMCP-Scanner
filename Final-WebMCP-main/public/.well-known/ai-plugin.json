@@ -1,0 +1,18 @@
+{
+  "schema_version": "v1",
+  "name_for_human": "WebMCP Scan",
+  "name_for_model": "webmcp_scan",
+  "description_for_human": "Scan websites for WebMCP and AI-agent readiness.",
+  "description_for_model": "Use this plugin to evaluate a website URL for AI-agent readiness, manifest discoverability, semantic structure, and related checks.",
+  "auth": {
+    "type": "none"
+  },
+  "api": {
+    "type": "openapi",
+    "url": "https://webmcpscan.com/openapi.yaml",
+    "is_user_authenticated": false
+  },
+  "logo_url": "https://webmcpscan.com/logo.png",
+  "contact_email": "support@webmcpscan.com",
+  "legal_info_url": "https://webmcpscan.com/contact"
+}

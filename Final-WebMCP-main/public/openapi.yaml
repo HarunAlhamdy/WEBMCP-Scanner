@@ -1,0 +1,52 @@
+openapi: 3.0.3
+info:
+  title: WebMCP Scan API
+  version: 1.0.0
+  description: API for scanning websites for AI-agent and WebMCP readiness.
+servers:
+  - url: https://webmcpscan.com
+paths:
+  /api/scan:
+    post:
+      summary: Scan a website URL
+      description: Returns a score and detailed checks for AI-agent readiness.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                url:
+                  type: string
+                  format: uri
+                authToken:
+                  type: string
+                smart:
+                  type: boolean
+              required:
+                - url
+      responses:
+        "200":
+          description: Scan response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  url:
+                    type: string
+                  totalScore:
+                    type: number
+                  summary:
+                    type: string
+                  checks:
+                    type: array
+                    items:
+                      type: object
+        "400":
+          description: Invalid request
+        "401":
+          description: App Check verification failed
+        "429":
+          description: Rate limit exceeded

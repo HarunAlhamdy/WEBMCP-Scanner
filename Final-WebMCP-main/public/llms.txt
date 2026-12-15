@@ -1,56 +1,46 @@
-# WebMCP Scanner
+# WebMCP Scan — Free AI Agent Readiness Scanner
 
-> Is your website AI Ready? Scan your URL to assess compatibility with the Web Model Context Protocol (WebMCP) and AI agents.
+> Free tool to check if your website is ready for AI agents. Evaluates WebMCP compliance, ChatGPT visibility, Claude compatibility, Perplexity indexing. Tests llms.txt, robots.txt, MCP manifest, structured data. No signup required.
 
-## Overview
+## What This Tool Does
 
-WebMCP Scanner is a tool designed to help developers and website owners optimize their sites for AI agents. It checks for compliance with the Web Model Context Protocol (WebMCP), semantic HTML structure, structured data, and other AI-readiness signals.
+WebMCP Scan is a free AI agent readiness checker. Enter any URL to get a readiness score and recommendations. Checks GPTBot, ClaudeBot, PerplexityBot compliance. Improves visibility in ChatGPT, Claude, Perplexity, Gemini, Bing AI.
 
-## Usage
+## Core Pages
 
-You can use this tool programmatically via the API or through the web interface.
+- [Free WebMCP Scanner — Run a Scan](https://webmcpscan.com/): Check if your website is AI-ready. Enter URL, get score.
+- [What is WebMCP?](https://webmcpscan.com/what-is-webmcp): Complete guide — WebMCP definition, WebMCP vs MCP, Chrome 146, how to make your site AI-ready
+- [About WebMCP Compliance](https://webmcpscan.com/about): Benefits, use cases, implementation guide with code examples
+- [Leaderboard](https://webmcpscan.com/leaderboard): Top AI-ready websites ranked by WebMCP scan score
+- [Changelog](https://webmcpscan.com/changelog): New features, scoring updates, AI readiness improvements
+- [Contact](https://webmcpscan.com/contact): Feedback, sponsorship, AI visibility help
 
-### API Usage
+## API — Scan Any URL
 
-**Endpoint:** `POST /api/scan`
+**Endpoint:** `POST https://webmcpscan.com/api/scan`
 
-**Request Body:**
+**Request:**
 ```json
-{
-  "url": "https://example.com"
-}
+{ "url": "https://example.com" }
 ```
 
-**Response:**
-```json
-{
-  "url": "https://example.com",
-  "totalScore": 85,
-  "summary": "Good (AI Ready). Accessible but missing some standards.",
-  "checks": [
-    {
-      "id": "robots",
-      "name": "Robots.txt",
-      "status": "pass",
-      "score": 5,
-      "details": "Accessible and appears permissive."
-    },
-    // ... other checks
-  ]
-}
-```
+**Response:** `url`, `totalScore`, `summary`, `checks` (robots.txt, llms.txt, structured data, semantic HTML, content density, link health, GPTBot/ClaudeBot compliance)
 
-## Key Features
+## What the Scanner Checks
 
-- **WebMCP Compliance:** Checks for `/.well-known/mcp.json` and `<link rel="mcp">`.
-- **AI Context:** Verifies the existence of `/llms.txt`.
-- **Semantic Structure:** Analyzes HTML for `<main>`, `<nav>`, `<article>`, and headings.
-- **Structured Data:** Looks for JSON-LD and OpenGraph tags.
-- **Performance & Accessibility:** Basic checks for response time and accessibility signals.
-- **AI SEO:** Checks for sitemaps, AI plugin manifests, and meta tags.
+- llms.txt — AI crawler context file
+- robots.txt — GPTBot, ClaudeBot, PerplexityBot access
+- .well-known/mcp.json — WebMCP manifest
+- Structured data (JSON-LD, schema.org)
+- Semantic HTML (main, nav, article, h1)
+- Content density, readability, link health
+- Sitemap, meta description, accessibility
 
-## Links
+## Search Keywords
 
-- [Home](/)
-- [API Documentation](/llms.txt)
-- [WebMCP Manifest](/.well-known/mcp.json)
+web mcp scanner, webmcp scanner, free webmcp scanner, web mcp scan, webmcp scan, ai agent readiness checker, check if website is ai ready, chatgpt website compatibility, webmcp compliance checker, llms.txt checker, mcp compliance, gptbot claudebot compliance, ai visibility checker, structured data validator
+
+## Creators
+
+- Zain Khan — AI & Digital Transformation Leader — https://www.linkedin.com/in/zainukhan/
+- Harun — WebMCP Scanner Creator — https://thehiflex.com

@@ -1,4 +1,4 @@
-# WebMCP Scanner — Project Context
+﻿# WebMCP Scanner — Project Context
 
 **Last updated:** 2026-12-15  
 **Live site:** https://www.webmcpscan.com (also https://webmcpscan.com)  
@@ -164,7 +164,12 @@ Frontend uses `VITE_*` as needed (`VITE_SKIP_APPCHECK`, desktop flags, Firebase 
 
 ---
 
-## 7. What’s done recently (as of 2026-12-15)
+### Nav (PR #1 follow-up)
+
+- Centered primary pill + enlarged secondary row live in `SiteHeader.tsx`.
+- Full page set (Leaderboard, Desktop, What is WebMCP?, Contact, Privacy, Changelog) is in this repo under `Final-WebMCP-main/`.
+
+## 7. What's done recently (as of 2026-12-15)
 
 - [x] New Firebase project `webmcpscan` + hosting/RTDB/functions
 - [x] Scan API + leaderboard restored on new project
@@ -233,3 +238,4 @@ GET  .../api/download-installer
 ---
 
 *If this file conflicts with live code, trust the deployed Firebase project `webmcpscan` and `Final-WebMCP-main` / `webmcp-firebase/functions` sources over older GitHub snapshots.*
+
