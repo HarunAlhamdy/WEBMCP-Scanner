@@ -323,7 +323,7 @@ export default function App() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-white text-zinc-900 font-sans selection:bg-[#957fef]/30 relative flex flex-col md:flex-row pb-20">
+    <div className="min-h-screen bg-white text-zinc-900 font-sans selection:bg-[#957fef]/30 relative flex flex-col pb-20">
       <SiteHeader view={view} onNavigate={setViewAndUrl} />
 
       <main className={`flex-1 min-w-0 ${SHOW_ADVERTISERS ? 'md:mr-[220px]' : ''}`}>
