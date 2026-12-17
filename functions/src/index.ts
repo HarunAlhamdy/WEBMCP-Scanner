@@ -19,7 +19,7 @@ import { lookup as dnsLookup } from 'dns/promises';
 import * as net from 'net';
 import { pipeline } from 'stream/promises';
 import { submitSurveyResponse, getPublicSurveyStats, publicAggregatesToCsv } from './survey';
-import { callLocalSmartModel, LOCAL_SMART_MODEL, notesForFailingChecks, ollamaConfigured, parseSmartJson } from './smartLocal';
+import { ADMIN_PAGE_HTML, callLocalSmartModel, LOCAL_SMART_MODEL, notesForFailingChecks, ollamaConfigured, parseSmartJson } from './smartLocal';
 
 if (!admin.apps.length) {
   admin.initializeApp();
@@ -2021,6 +2021,15 @@ export const api = functions
       return;
     }
 
+    // GET /api/admin — same test panel, served here so hosting (and /vibecodesurvey) is not replaced.
+    if ((path.endsWith('/admin') || path.endsWith('/api/admin')) && req.method === 'GET') {
+      res.set('Content-Type', 'text/html; charset=utf-8');
+      res.set('Cache-Control', 'no-store');
+      res.set('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'");
+      res.status(200).send(ADMIN_PAGE_HTML);
+      return;
+    }
+
     // POST /api/admin/smart-test — private quality comparison. Not linked in the nav.
     if (path.includes('/admin/smart-test')) {
       if (!adminKeyOk(req.headers['x-admin-key'])) {
@@ -2036,7 +2045,8 @@ export const api = functions
         return;
       }
       const body = req.body as { url?: unknown; backend?: unknown };
-      const target = typeof body?.url === 'string' ? body.url.trim() : '';
+      let target = typeof body?.url === 'string' ? body.url.trim() : '';
+      if (target && !/^https?:\/\//i.test(target)) target = `https://${target}`;
       const backend = body?.backend === 'google' ? 'google' : 'local';
       if (!target) {
         res.status(400).json({ error: 'url is required' });
@@ -2076,7 +2086,7 @@ export const api = functions
             const noteBlock = notes.map((n) => `## ${n.id}\n${n.note}`).join('\n\n');
             const checksSummary = failing.map((c) => `- ${c.id}: ${c.status} - ${c.details || ''} - ${c.recommendation || ''}`).join('\n');
             const prompt = `You write SMART scan fixes. Use the notes. Do not invent checks that passed.
-Return ONLY a JSON array of at most 5 objects with checkId, section, issue, suggestedFix, and priority (high, medium, or low).
+Return ONLY a JSON array of at most 5 objects, even when there is one fix. checkId must be a string such as "mcp-manifest", never a number. Each object has checkId, section, issue, suggestedFix, and priority (high, medium, or low).
 
 Notes:
 ${noteBlock || '(no note for these ids)'}
