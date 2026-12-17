@@ -19,7 +19,7 @@ import { lookup as dnsLookup } from 'dns/promises';
 import * as net from 'net';
 import { pipeline } from 'stream/promises';
 import { submitSurveyResponse, getPublicSurveyStats, publicAggregatesToCsv } from './survey';
-import { callLocalSmartModel, LOCAL_SMART_MODEL, notesForFailingChecks, ollamaConfigured, parseSmartJson } from './smartLocal';
+import { ADMIN_PAGE_HTML, callLocalSmartModel, LOCAL_SMART_MODEL, notesForFailingChecks, ollamaConfigured, parseSmartJson } from './smartLocal';
 
 if (!admin.apps.length) {
   admin.initializeApp();
@@ -2018,6 +2018,15 @@ export const api = functions
       } else {
         res.status(result.status).json({ error: result.error ?? 'Generation failed' });
       }
+      return;
+    }
+
+    // GET /api/admin — same test panel, served here so hosting (and /vibecodesurvey) is not replaced.
+    if ((path.endsWith('/admin') || path.endsWith('/api/admin')) && req.method === 'GET') {
+      res.set('Content-Type', 'text/html; charset=utf-8');
+      res.set('Cache-Control', 'no-store');
+      res.set('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'");
+      res.status(200).send(ADMIN_PAGE_HTML);
       return;
     }
 
