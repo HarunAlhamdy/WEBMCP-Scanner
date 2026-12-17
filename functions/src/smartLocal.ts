@@ -57,10 +57,12 @@ async function run(backend, btn) {
   document.querySelectorAll('button').forEach(b => b.disabled = true);
   btn.textContent = 'Running…';
   try {
+    let target = urlEl.value.trim();
+    if (target && !/^https?:\\/\\//i.test(target)) target = 'https://' + target;
     const res = await fetch('/api/admin/smart-test', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Admin-Key': keyEl.value },
-      body: JSON.stringify({ url: urlEl.value, backend })
+      body: JSON.stringify({ url: target, backend })
     });
     const data = await res.json();
     if (!res.ok) { errEl.textContent = data.error || ('HTTP ' + res.status); return; }

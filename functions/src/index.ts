@@ -2045,7 +2045,8 @@ export const api = functions
         return;
       }
       const body = req.body as { url?: unknown; backend?: unknown };
-      const target = typeof body?.url === 'string' ? body.url.trim() : '';
+      let target = typeof body?.url === 'string' ? body.url.trim() : '';
+      if (target && !/^https?:\/\//i.test(target)) target = `https://${target}`;
       const backend = body?.backend === 'google' ? 'google' : 'local';
       if (!target) {
         res.status(400).json({ error: 'url is required' });

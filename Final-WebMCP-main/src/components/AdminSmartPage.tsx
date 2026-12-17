@@ -55,11 +55,12 @@ export function AdminSmartPage() {
     setBusy(backend);
     setError(null);
     sessionStorage.setItem(KEY_STORAGE, adminKey);
+    const target = /^https?:\/\//i.test(url.trim()) ? url.trim() : `https://${url.trim()}`;
     try {
       const res = await fetch('/api/admin/smart-test', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Admin-Key': adminKey },
-        body: JSON.stringify({ url, backend }),
+        body: JSON.stringify({ url: target, backend }),
       });
       const data = await res.json();
       if (!res.ok) {
