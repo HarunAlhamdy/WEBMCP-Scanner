@@ -2086,7 +2086,7 @@ export const api = functions
             const noteBlock = notes.map((n) => `## ${n.id}\n${n.note}`).join('\n\n');
             const checksSummary = failing.map((c) => `- ${c.id}: ${c.status} - ${c.details || ''} - ${c.recommendation || ''}`).join('\n');
             const prompt = `You write SMART scan fixes. Use the notes. Do not invent checks that passed.
-Return ONLY a JSON array of at most 5 objects with checkId, section, issue, suggestedFix, and priority (high, medium, or low).
+Return ONLY a JSON array of at most 5 objects, even when there is one fix. checkId must be a string such as "mcp-manifest", never a number. Each object has checkId, section, issue, suggestedFix, and priority (high, medium, or low).
 
 Notes:
 ${noteBlock || '(no note for these ids)'}
