@@ -19,6 +19,7 @@ import { lookup as dnsLookup } from 'dns/promises';
 import * as net from 'net';
 import { pipeline } from 'stream/promises';
 import { submitSurveyResponse, getPublicSurveyStats, publicAggregatesToCsv } from './survey';
+import { callLocalSmartModel, LOCAL_SMART_MODEL, notesForFailingChecks, ollamaConfigured, parseSmartJson } from './smartLocal';
 
 if (!admin.apps.length) {
   admin.initializeApp();
@@ -1250,7 +1251,8 @@ Return ONLY the JSON object.`;
 async function generateSmartRecommendations(
   html: string,
   checks: CheckResult[],
-  url: string
+  url: string,
+  debug?: { rawText?: string; model?: string }
 ): Promise<{ recommendations: SmartRecommendation[]; meta: SmartMeta }> {
   const startedAt = Date.now();
   const apiKey = process.env.GEMINI_API_KEY;
@@ -1383,6 +1385,10 @@ Focus on concrete code-level fixes. Limit to 5 items. Example:
           lastDetail = 'empty_text';
           break;
         }
+        if (debug) {
+          debug.rawText = text;
+          debug.model = backend.label;
+        }
         const out = parseRecommendations(text);
         if (!out) {
           lastDetail = 'invalid_json';
@@ -1419,6 +1425,77 @@ Focus on concrete code-level fixes. Limit to 5 items. Example:
   };
 }
 
+function adminKeyOk(header: string | string[] | undefined): boolean {
+  const expected = process.env.ADMIN_PANEL_KEY || '';
+  const given = Array.isArray(header) ? header[0] : header;
+  if (!expected || !given) return false;
+  const a = Buffer.from(given);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
+async function runScoredScan(url: string): Promise<{ html: string; checks: CheckResult[]; totalScore: number; summary: string }> {
+  if (!isSafeUrl(url)) throw new Error('Invalid URL. Private or internal IPs are not allowed.');
+  try {
+    await assertPublicHttpUrl(url);
+  } catch {
+    throw new Error('Invalid URL. Private or internal IPs are not allowed.');
+  }
+  const startTime = Date.now();
+  let html = '';
+  try {
+    const response = await fetchWithTimeout(url, { headers: { 'User-Agent': 'WebMCP-Scanner/1.0 (AI-Compatibility-Check)' } });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    html = await response.text();
+  } catch (e: unknown) {
+    const msg = e instanceof Error && e.name === 'AbortError' ? 'Connection timed out' : 'Could not fetch URL';
+    throw new Error(`${msg}. Ensure it is public and accessible.`);
+  }
+  const duration = Date.now() - startTime;
+  const agentText = extractAgentText(html);
+  const [robots, llms, manifest, semantic, structured, perf, a11y, aiSeo, metaTags, contentDensity, linkHealth, readability] = await Promise.all([
+    checkRobotsTxt(url),
+    checkLlmsTxt(url),
+    checkMcpManifest(url, html),
+    checkSemanticHtml(html),
+    checkStructuredData(html),
+    checkPerformance(duration),
+    checkAccessibility(html),
+    checkAiSeo(url, html),
+    checkMetaTags(html),
+    checkContentDensity(html, agentText),
+    checkLinkHealth(url, html),
+    checkReadability(agentText),
+  ]);
+  const checks: CheckResult[] = [manifest, llms, aiSeo, metaTags, structured, semantic, contentDensity, readability, linkHealth, robots, perf, a11y];
+  const isHttps = url.startsWith('https');
+  checks.push({
+    id: 'security',
+    name: 'Transport Security',
+    description: 'Checks for HTTPS.',
+    status: isHttps ? 'pass' : 'fail',
+    score: isHttps ? 10 : 0,
+    details: isHttps ? 'Uses HTTPS.' : 'Uses HTTP (Insecure).',
+    explanation: 'HTTPS encrypts traffic.',
+    recommendation: isHttps ? 'Keep using HTTPS.' : 'Enable HTTPS and redirect HTTP to HTTPS.',
+  });
+  let totalScore = 0;
+  for (const check of checks) {
+    const maxRaw = MAX_RAW_SCORE[check.id] ?? 10;
+    const weight = SMART_WEIGHTS[check.id] ?? 0;
+    const weightedScore = maxRaw > 0 ? (check.score / maxRaw) * weight : 0;
+    check.score = Math.round(weightedScore * 10) / 10;
+    totalScore += check.score;
+  }
+  totalScore = Math.round(totalScore * 10) / 10;
+  let summary = 'Poor (Opaque).';
+  if (totalScore >= 90) summary = 'Excellent (AI Native).';
+  else if (totalScore >= 75) summary = 'Good (AI Ready).';
+  else if (totalScore >= 60) summary = 'Fair (Human Focused).';
+  return { html, checks, totalScore, summary };
+}
+
 export const api = functions
   .runWith({ timeoutSeconds: 120, memory: '512MB' })
   .https.onRequest(async (req, res) => {
@@ -1430,7 +1507,7 @@ export const api = functions
     res.set('Access-Control-Allow-Origin', '*');
     if (req.method === 'OPTIONS') {
       res.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-      res.set('Access-Control-Allow-Headers', 'Content-Type, X-Firebase-AppCheck');
+      res.set('Access-Control-Allow-Headers', 'Content-Type, X-Firebase-AppCheck, X-Admin-Key');
       res.status(204).send('');
       return;
     }
@@ -1940,6 +2017,134 @@ export const api = functions
         res.json(result.story);
       } else {
         res.status(result.status).json({ error: result.error ?? 'Generation failed' });
+      }
+      return;
+    }
+
+    // POST /api/admin/smart-test — private quality comparison. Not linked in the nav.
+    if (path.includes('/admin/smart-test')) {
+      if (!adminKeyOk(req.headers['x-admin-key'])) {
+        res.status(404).json({ error: 'Not found' });
+        return;
+      }
+      if (!isAllowedWebRequest(req)) {
+        res.status(403).json({ error: 'Forbidden' });
+        return;
+      }
+      if (req.method !== 'POST') {
+        res.status(405).json({ error: 'POST only' });
+        return;
+      }
+      const body = req.body as { url?: unknown; backend?: unknown };
+      const target = typeof body?.url === 'string' ? body.url.trim() : '';
+      const backend = body?.backend === 'google' ? 'google' : 'local';
+      if (!target) {
+        res.status(400).json({ error: 'url is required' });
+        return;
+      }
+      try {
+        const scanned = await runScoredScan(target);
+        const failing = scanned.checks.filter((c) => c.status === 'fail' || c.status === 'warn');
+        const notes = notesForFailingChecks(failing.map((c) => c.id));
+        const debug: {
+          backend: 'local' | 'google';
+          model?: string;
+          rawText?: string;
+          durationMs?: number;
+          ollamaConfigured: boolean;
+          notes: { id: string; note: string }[];
+          billed: boolean;
+        } = {
+          backend,
+          ollamaConfigured: ollamaConfigured(),
+          notes,
+          billed: backend === 'google',
+        };
+        let smartRecommendations: SmartRecommendation[] = [];
+        let smartMeta: SmartMeta;
+        if (backend === 'local') {
+          const localStarted = Date.now();
+          if (!ollamaConfigured()) {
+            smartMeta = {
+              status: 'gemini_error',
+              detail: 'OLLAMA_BASE_URL is not set on the function. Local model was not called.',
+              durationMs: 0,
+            };
+          } else if (failing.length === 0) {
+            smartMeta = { status: 'no_failing_checks', durationMs: 0 };
+          } else {
+            const noteBlock = notes.map((n) => `## ${n.id}\n${n.note}`).join('\n\n');
+            const checksSummary = failing.map((c) => `- ${c.id}: ${c.status} - ${c.details || ''} - ${c.recommendation || ''}`).join('\n');
+            const prompt = `You write SMART scan fixes. Use the notes. Do not invent checks that passed.
+Return ONLY a JSON array of at most 5 objects with checkId, section, issue, suggestedFix, and priority (high, medium, or low).
+
+Notes:
+${noteBlock || '(no note for these ids)'}
+
+URL: ${target}
+Failing checks:
+${checksSummary}
+
+HTML snippet:
+${scanned.html.slice(0, 4000)}`;
+            try {
+              const local = await callLocalSmartModel(prompt);
+              debug.rawText = local.text;
+              debug.model = local.model;
+              debug.durationMs = local.durationMs;
+              const parsed = parseSmartJson(local.text);
+              if (!local.text) {
+                smartMeta = { status: 'empty_text', detail: local.model, durationMs: local.durationMs };
+              } else if (!parsed) {
+                smartMeta = { status: 'invalid_json', detail: local.model, durationMs: local.durationMs };
+              } else {
+                smartRecommendations = parsed;
+                smartMeta = { status: 'ok', detail: `local:${local.model}`, durationMs: local.durationMs };
+              }
+            } catch (e) {
+              const detail = e instanceof Error ? e.message : String(e);
+              debug.durationMs = Date.now() - localStarted;
+              debug.model = LOCAL_SMART_MODEL;
+              smartMeta = { status: 'gemini_error', detail: detail.slice(0, 500), durationMs: debug.durationMs };
+            }
+          }
+        } else {
+          const googleDebug: { rawText?: string; model?: string } = {};
+          const smartResult = await Promise.race([
+            generateSmartRecommendations(scanned.html, scanned.checks, target, googleDebug),
+            new Promise<{ recommendations: SmartRecommendation[]; meta: SmartMeta }>((_, reject) =>
+              setTimeout(() => reject(new Error('SMART timeout')), GEMINI_TIMEOUT_MS)
+            ),
+          ]).catch((): { recommendations: SmartRecommendation[]; meta: SmartMeta } => ({
+            recommendations: [],
+            meta: { status: 'timeout', durationMs: GEMINI_TIMEOUT_MS },
+          }));
+          smartRecommendations = smartResult.recommendations;
+          smartMeta = smartResult.meta;
+          debug.rawText = googleDebug.rawText;
+          debug.model = googleDebug.model || smartResult.meta.detail;
+          debug.durationMs = smartResult.meta.durationMs;
+        }
+        res.json({
+          url: target,
+          totalScore: scanned.totalScore,
+          summary: scanned.summary,
+          checks: scanned.checks.map((c) => ({
+            id: c.id,
+            name: c.name,
+            status: c.status,
+            score: c.score,
+            details: c.details,
+            recommendation: c.recommendation,
+          })),
+          smartRecommendations,
+          smartMeta,
+          debug,
+        });
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : 'Scan failed';
+        const status = /private|invalid url|could not fetch|timed out/i.test(msg) ? 400 : 500;
+        res.status(status).json({ error: msg });
       }
       return;
     }
