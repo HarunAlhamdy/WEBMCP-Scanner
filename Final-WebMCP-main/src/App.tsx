@@ -23,6 +23,7 @@ import { SiteHeader, type SiteView } from './components/SiteHeader';
 import { ZAIN_BIO, HARUN_BIO, PORTFOLIO_DESCRIPTION } from './data/people';
 import { withUtmParams } from './lib/url';
 import { AlertTriangle, Monitor } from 'lucide-react';
+import { AdminSmartPage } from './components/AdminSmartPage';
 
 const VIEW_PATHS = { scan: '', about: '/about', contact: '/contact', privacy: '/privacy', changelog: '/changelog', leaderboard: '/leaderboard', webmcp: '/what-is-webmcp', desktop: '/desktop' } as const;
 const PATH_VIEWS: Record<string, SiteView> = { '': 'scan', '/about': 'about', '/contact': 'contact', '/privacy': 'privacy', '/changelog': 'changelog', '/leaderboard': 'leaderboard', '/what-is-webmcp': 'webmcp', '/desktop': 'desktop' };
@@ -61,21 +62,28 @@ const VIEW_META: Record<SiteView, { title: string; description: string }> = {
   },
 };
 
-function getViewFromUrl(): SiteView {
+function currentPath(): string {
   const rawBase = (import.meta.env.BASE_URL ?? '/').replace(/\/$/, '');
   const base = rawBase === '' || rawBase === '/' ? '' : rawBase;
-  const path = window.location.pathname.replace(base, '').replace(/\/$/, '') || '';
-  return PATH_VIEWS[path] ?? 'scan';
+  return window.location.pathname.replace(base, '').replace(/\/$/, '') || '';
+}
+
+function getViewFromUrl(): SiteView {
+  return PATH_VIEWS[currentPath()] ?? 'scan';
 }
 
 export default function App() {
   const [view, setView] = useState<SiteView>(getViewFromUrl);
+  const [isAdmin, setIsAdmin] = useState(() => currentPath() === '/admin');
 
   useEffect(() => {
-    setView(getViewFromUrl());
-    const onPopState = () => setView(getViewFromUrl());
-    window.addEventListener('popstate', onPopState);
-    return () => window.removeEventListener('popstate', onPopState);
+    const sync = () => {
+      setView(getViewFromUrl());
+      setIsAdmin(currentPath() === '/admin');
+    };
+    sync();
+    window.addEventListener('popstate', sync);
+    return () => window.removeEventListener('popstate', sync);
   }, []);
 
   const setViewAndUrl = (v: SiteView) => {
@@ -329,6 +337,7 @@ export default function App() {
       <main className={`flex-1 min-w-0 ${SHOW_ADVERTISERS ? 'md:mr-[220px]' : ''}`}>
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6">
         <div className="max-w-6xl mx-auto">
+          {isAdmin ? <AdminSmartPage /> : (
           <AnimatePresence mode="wait">
           {view === 'about' ? (
             <motion.div
@@ -516,6 +525,7 @@ export default function App() {
             </motion.div>
           )}
           </AnimatePresence>
+          )}
         </div>
 
       </div>
