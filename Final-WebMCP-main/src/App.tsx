@@ -204,17 +204,10 @@ export default function App() {
           if (!appCheckToken) {
             appCheckToken = await withTimeout(getAppCheckToken(true), APPCHECK_TIMEOUT_MS, 'APPCHECK_TIMEOUT');
           }
-        } catch (e) {
-          if (e instanceof Error && e.message === 'APPCHECK_TIMEOUT') {
-            timeoutHit = true;
-          }
+        } catch {
+          // App Check is optional on the client. The API decides whether a token is required.
         }
-        if (!appCheckToken) {
-          if (!timeoutHit) {
-            setError('SMART scan requires App Check. Please configure VITE_RECAPTCHA_SITE_KEY and register your app in Firebase Console.');
-            return;
-          }
-        } else {
+        if (appCheckToken) {
           headers['X-Firebase-AppCheck'] = appCheckToken;
         }
       }
@@ -276,7 +269,7 @@ export default function App() {
       }
 
       if (appCheckFailed) {
-        setError('App Check verification failed. Please refresh the page and try again.');
+        setError('SMART scan could not verify this browser. Please refresh the page and try again.');
       } else if (smartLimitHit) {
         setError('SMART scan limit: 2 per day. Resets at midnight.');
       } else if (rateLimitHit) {
