@@ -1,0 +1,52 @@
+name: WebMCP Scanner CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install and test scanner core
+        working-directory: packages/scanner-core
+        run: |
+          npm install
+          npx playwright install --with-deps chromium
+          npm test
+          npm run build
+      - name: Typecheck frontend
+        working-directory: Final-WebMCP-main
+        run: |
+          npm install
+          npm run lint
+      - name: Build functions
+        working-directory: functions
+        run: |
+          npm install
+          npm run build
+
+  scan-fixture:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Local workspace scan
+        working-directory: packages/scanner-core
+        run: |
+          npm install
+          npm run build
+          node dist/cli.js scan --path ../.. --local --format json --out scan.json
+          node dist/cli.js scan --path ../.. --local --format sarif --out scan.sarif
+      - uses: actions/upload-artifact@v4
+        with:
+          name: webmcp-scan
+          path: packages/scanner-core/scan.*

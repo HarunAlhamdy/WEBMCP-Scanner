@@ -143,6 +143,8 @@ export function PrivacyPage() {
               <li>Use the private scan option where offered if you do not want your scan reflected on the public leaderboard.</li>
               <li>Do not enable Advanced mode or do not provide a token if you do not want our servers to send that header to your URL.</li>
               <li>Avoid SMART mode if you do not want content processed through Google&apos;s AI APIs.</li>
+              <li>Use Local-only / no AI on the scanner form to skip Gemini. The public website still fetches the URL on our servers.</li>
+              <li>For proprietary or unreleased workspaces, run the CLI with <code className="font-mono">--local --path</code> or the desktop app so files stay on your machine and no third-party AI API is called.</li>
               <li>Contact us at the email above with questions about this policy.</li>
             </ul>
           </section>

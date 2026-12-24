@@ -2,9 +2,13 @@
   "name": "webmcp-scanner",
   "private": true,
   "scripts": {
-    "build": "cd Final-WebMCP-main && npm install && npm run build",
+    "build": "npm --prefix packages/scanner-core install && npm --prefix packages/scanner-core run build && cd Final-WebMCP-main && npm install && npm run build",
     "build:frontend": "cd Final-WebMCP-main && npm run build",
     "build:functions": "cd functions && npm install && npm run build",
+    "build:core": "npm --prefix packages/scanner-core install && npm --prefix packages/scanner-core run build",
+    "test": "npm --prefix packages/scanner-core test",
+    "lint": "npm --prefix Final-WebMCP-main run lint",
+    "scan": "npm --prefix packages/scanner-core run scan --",
     "deploy": "npm run build && firebase deploy"
   }
 }

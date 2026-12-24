@@ -1,6 +1,6 @@
 ﻿# WebMCP Scanner — Project Context
 
-**Last updated:** 2026-12-15  
+**Last updated:** 2026-12-24  
 **Live site:** https://www.webmcpscan.com (also https://webmcpscan.com)  
 **Hosting fallback:** https://webmcpscan-8b14c.web.app  
 **GitHub:** https://github.com/HarunAlhamdy/WEBMCP-Scanner  
@@ -11,7 +11,7 @@ This file is the working memory for agents and humans continuing the project. Pr
 
 ## 1. What this product is
 
-**WebMCP Scan** is a free tool that scores websites for readiness for AI agents using the **Web Model Context Protocol (WebMCP)** — discovery files (`llms.txt`, robots.txt, MCP/WebMCP manifests), semantic HTML, structured data, headers, link health, and related checks.
+**WebMCP Scan** is a free tool that scores websites on three separate pillars: **Browser WebMCP** (`document.modelContext`, `registerTool`, `toolname`/`tooldescription`, optional live Chromium runtime), **server-side MCP** (`/.well-known/mcp.json`, schemas, endpoints), and **AI SEO** (`llms.txt`, robots.txt, JSON-LD). Shared engine: `packages/scanner-core` (CLI + GitHub Action). Keep this core stable for the upcoming macOS app merge.
 
 Credits: **Harun** (thehiflex.com) & **Zain Khan**.
 

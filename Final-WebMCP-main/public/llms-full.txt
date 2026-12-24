@@ -1,0 +1,48 @@
+# WebMCP Scan full briefing
+
+WebMCP Scan (https://webmcpscan.com) is a free scanner for three different agent-readiness jobs. They are scored separately so a high llms.txt score cannot hide missing browser tools.
+
+## Browser WebMCP
+
+Chrome WebMCP lets a page expose tools to an in-browser agent with:
+
+- `document.modelContext.registerTool` (and `navigator.modelContext` on older Chrome)
+- HTML forms annotated with `toolname` and `tooldescription`
+- Optional live runtime inspection after JavaScript hydration
+
+Static HTML fetches miss tools that register only after SPA hydration. When Chromium is available, WebMCP Scan can load the page in headless Chrome, wait for hydration, capture registerTool calls, validate schemas, and record runtime exceptions. Results always state whether that live pass ran.
+
+## Server-side MCP
+
+MCP is a hosted Model Context Protocol server. Discovery often uses `/.well-known/mcp.json`. A manifest without a server cannot execute tools. The scanner validates JSON, tool names, descriptions, input schemas, and a declared endpoint when present. SMART fixes do not recommend adding mcp.json unless an MCP server or agent workflow is in play.
+
+## AI SEO / AI discoverability
+
+`llms.txt`, `llms-full.txt`, `robots.txt`, JSON-LD, sitemap, and semantic HTML help crawlers and AI search. These checks belong to the AI SEO pillar. They do not implement Chrome's WebMCP API.
+
+## Privacy
+
+Standard and Advanced scans fetch the target URL on WebMCP Scan servers and do not call Gemini. SMART mode is opt-in and sends derived page context to Google AI. Local-only mode skips Gemini. Proprietary workspaces should use the CLI `--local --path` flow or the desktop app so files stay on the machine.
+
+## Safety
+
+The scanner flags prompt-injection patterns in tool descriptions and missing `readOnlyHint`, `destructiveHint` / `consequentialHint`, and `idempotentHint` annotations. Auto-submitting mutating forms are treated as high severity.
+
+## Platforms
+
+- Web: https://webmcpscan.com
+- Windows and macOS desktop: https://webmcpscan.com/desktop
+- CLI: `webmcp-scanner scan <url> --runtime --format json`
+- GitHub Actions: score thresholds and SARIF output for pull requests
+
+## API
+
+POST https://webmcpscan.com/api/scan
+
+```json
+{ "url": "https://example.com", "scope": "all", "runtime": true, "localOnly": false }
+```
+
+## Creators
+
+Harun (https://thehiflex.com) and Zain Khan (https://www.linkedin.com/in/zainukhan/).
