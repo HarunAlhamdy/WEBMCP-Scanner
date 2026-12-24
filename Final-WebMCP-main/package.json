@@ -33,6 +33,7 @@
     "tsx": "^4.21.0",
     "vite": "^6.2.0",
     "zod": "^4.3.6",
+    "@webmcp-scanner/core": "file:../packages/scanner-core",
     "zustand": "^5.0.14"
   },
   "devDependencies": {

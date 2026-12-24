@@ -14,14 +14,15 @@ WebMCP is a standardized way for websites to "talk" directly to AI agents. Inste
 
 ## What the Scanner Does
 
-The scanner analyzes a given URL and runs **12+ checks** across:
+The scanner scores **three pillars separately**:
 
-| Category | Checks |
+| Pillar | Checks |
 |----------|--------|
-| **Discovery** | WebMCP manifest (`/.well-known/mcp.json`), `llms.txt`, `robots.txt` |
-| **Structure** | Semantic HTML, structured data (JSON-LD), meta tags |
-| **Quality** | Security headers, accessibility, performance |
-| **AI-Ready** | Link health, content density, readability, AI-SEO |
+| **Browser WebMCP** | `document.modelContext` / `registerTool`, `toolname` / `tooldescription`, optional live Chromium runtime |
+| **Server-side MCP** | `/.well-known/mcp.json`, tool schemas, declared endpoints |
+| **AI SEO** | `llms.txt`, `llms-full.txt`, `robots.txt`, JSON-LD, semantic HTML |
+
+It also audits prompt-injection patterns and missing `readOnlyHint` / `destructiveHint` / `consequentialHint` annotations.
 
 Each check returns **pass**, **warn**, or **fail** with an overall weighted score out of 100. The results dashboard includes recommendations for improving compatibility.
 
@@ -47,6 +48,7 @@ Each check returns **pass**, **warn**, or **fail** with an overall weighted scor
 
 - `Final-WebMCP-main/` – React frontend
 - `functions/` – Firebase Cloud Functions (scan API, stats)
+- `packages/scanner-core/` – Shared cross-platform scanner, CLI, and GitHub Action engine
 
 ---
 
@@ -60,7 +62,16 @@ Each check returns **pass**, **warn**, or **fail** with an overall weighted scor
 
 ## API
 
-- `POST /api/scan` – Run a scan. Body: `{ url: string, authToken?: string }`
+- `POST /api/scan` – Run a scan. Body: `{ url: string, authToken?: string, scope?: "all"|"webmcp"|"mcp"|"ai-seo", runtime?: boolean, localOnly?: boolean }`
+
+## CLI
+
+```bash
+npm run build:core
+npx --prefix packages/scanner-core playwright install chromium
+node packages/scanner-core/dist/cli.js scan https://example.com --runtime --format json
+node packages/scanner-core/dist/cli.js scan --path . --local --fail-under 60
+```
 - `GET /api/stats` – Fetch visit and scan counts
 - `POST /api/stats/visit` – Increment visits
 - `POST /api/stats/scan` – Increment scans (body: `{ count: number }`)

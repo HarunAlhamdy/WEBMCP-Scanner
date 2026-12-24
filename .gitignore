@@ -10,3 +10,7 @@ firebase-debug.log
 firebase-debug.*.log
 .vite/
 coverage/
+packages/scanner-core/dist/
+packages/scanner-core/node_modules/
+functions/vendor/
+

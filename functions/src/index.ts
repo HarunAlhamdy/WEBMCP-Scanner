@@ -20,6 +20,12 @@ import * as net from 'net';
 import { pipeline } from 'stream/promises';
 import { submitSurveyResponse, getPublicSurveyStats, publicAggregatesToCsv } from './survey';
 import { callLocalSmartModel, LOCAL_SMART_MODEL, notesForFailingChecks, ollamaConfigured, parseSmartJson } from './smartLocal';
+import {
+  analyzeExtensions,
+  mergePillarsWithLegacy,
+  smartPromptGuardrails,
+  validateSmartRecommendations,
+} from '../vendor/scanner-core';
 
 if (!admin.apps.length) {
   admin.initializeApp();
@@ -443,6 +449,9 @@ const ScanRequestSchema = z.object({
   smart: z.boolean().optional(),
   scanType: z.enum(['regular', 'advanced', 'smart']).optional(),
   privateScan: z.boolean().optional(),
+  scope: z.enum(['all', 'webmcp', 'mcp', 'ai-seo']).optional(),
+  runtime: z.boolean().optional(),
+  localOnly: z.boolean().optional(),
 });
 
 interface CheckResult {
@@ -494,6 +503,11 @@ interface ScanResponse {
   siteHealth?: SiteHealth;
   smartRecommendations?: SmartRecommendation[];
   smartMeta?: SmartMeta;
+  pillars?: unknown;
+  runtime?: unknown;
+  safety?: unknown;
+  scope?: string;
+  privacy?: { localOnly: boolean; aiUsed: boolean; disclosure: string };
 }
 
 /** Maximum raw score each check function can return */
@@ -767,11 +781,11 @@ async function checkMcpManifest(baseUrl: string, html: string, authToken?: strin
     const response = await fetchWithTimeout(wkUrl, { headers });
     if (response.ok) found = true;
   } catch {}
-  const explanation = 'WebMCP lets AI agents discover and use your site as a tool. A manifest at /.well-known/mcp.json or a <link rel="mcp"> tag tells agents how to connect.';
+  const explanation = 'Server-side MCP discovery uses /.well-known/mcp.json or <link rel="mcp">. This is separate from browser WebMCP (document.modelContext) and from AI SEO files such as llms.txt.';
   if (found) {
-    return { id: 'mcp-manifest', name: 'WebMCP Manifest', description: 'Checks for WebMCP manifest.', status: 'pass', score: 15, details: 'Found WebMCP manifest.', explanation, recommendation: 'Document your tools and flows in the manifest. Keep it in sync with your API so agents can reliably call your site.' };
+    return { id: 'mcp-manifest', name: 'Server-side MCP manifest', description: 'Checks for a server-side MCP discovery document.', status: 'pass', score: 15, details: 'Found MCP manifest.', explanation, recommendation: 'Keep the manifest in sync with a live MCP server. A file alone does not make tools callable, and it does not replace browser WebMCP tools.' };
   }
-  return { id: 'mcp-manifest', name: 'WebMCP Manifest', description: 'Checks for WebMCP manifest.', status: 'fail', score: 0, details: 'No WebMCP manifest found.', explanation, recommendation: 'Add /.well-known/mcp.json or <link rel="mcp" href="...">. Describe your tools, inputs, and flows. See WebMCP spec for schema.' };
+  return { id: 'mcp-manifest', name: 'Server-side MCP manifest', description: 'Checks for a server-side MCP discovery document.', status: 'fail', score: 0, details: 'No MCP manifest found.', explanation, recommendation: 'Publish /.well-known/mcp.json only if an MCP server or agent workflow can answer tool calls. For Chrome page tools, add WebMCP forms or registerTool instead.' };
 }
 
 async function checkSemanticHtml(html: string): Promise<CheckResult> {
@@ -1277,6 +1291,8 @@ ${checksSummary}
 HTML snippet (first ~6k chars):
 ${htmlSnippet}
 
+${smartPromptGuardrails()}
+
 Return ONLY a valid JSON array. Each object must have: checkId (string), section (string, e.g. "head", "body"), issue (string), suggestedFix (string, concrete code or steps), priority ("high"|"medium"|"low").
 Focus on concrete code-level fixes. Limit to 5 items. Example:
 [{"checkId":"semantic-html","section":"body","issue":"Missing main element","suggestedFix":"<main>\\n  <!-- your primary content -->\\n</main>","priority":"high"}]`;
@@ -1494,6 +1510,36 @@ async function runScoredScan(url: string): Promise<{ html: string; checks: Check
   else if (totalScore >= 75) summary = 'Good (AI Ready).';
   else if (totalScore >= 60) summary = 'Fair (Human Focused).';
   return { html, checks, totalScore, summary };
+}
+
+async function attachExtendedScan(
+  url: string,
+  html: string,
+  checks: CheckResult[],
+  options: { authToken?: string; scope?: 'all' | 'webmcp' | 'mcp' | 'ai-seo'; runtime?: boolean; localOnly?: boolean },
+): Promise<{
+  checks: CheckResult[];
+  pillars: unknown;
+  runtime: unknown;
+  safety: unknown;
+  discovered: { mcpServerHint: boolean; webmcpTools: unknown[] };
+}> {
+  const extra = await analyzeExtensions({
+    url,
+    html,
+    scope: options.scope,
+    runtime: Boolean(options.runtime),
+    localOnly: options.localOnly,
+    authToken: options.authToken,
+  });
+  const merged = mergePillarsWithLegacy(checks, extra);
+  return {
+    checks: merged.checks,
+    pillars: merged.pillars,
+    runtime: merged.runtime,
+    safety: merged.safety,
+    discovered: extra.discovered,
+  };
 }
 
 export const api = functions
@@ -2160,7 +2206,9 @@ ${scanned.html.slice(0, 4000)}`;
       res.status(400).json({ error: 'Invalid Request' });
       return;
     }
-    const { url, authToken, smart, advanced, scanType: bodyScanType, privateScan } = parsed.data;
+    const { url, authToken, smart: smartRequested, advanced, scanType: bodyScanType, privateScan: privateRequested, scope, runtime, localOnly } = parsed.data;
+    const smart = Boolean(smartRequested) && !localOnly;
+    const privateScan = Boolean(privateRequested) || Boolean(localOnly);
 
     // SMART mode: require App Check (unless SKIP_APPCHECK_FOR_SMART) and enforce 3/day limit
     if (smart) {
@@ -2274,9 +2322,31 @@ ${scanned.html.slice(0, 4000)}`;
       else if (totalScore >= 60) summary = 'Fair (Human Focused).';
       else summary = 'Poor (Opaque).';
 
-      const responseBody: ScanResponse = { url, totalScore, checks, summary, agentView: agentText, tokenEstimate };
+      const extended = await attachExtendedScan(url, html, checks, { authToken, scope, runtime: runtime ?? Boolean(advanced || smart), localOnly });
+      const extendedChecks = extended.checks;
+      const responseBody: ScanResponse = {
+        url,
+        totalScore,
+        checks: extendedChecks,
+        summary: `${summary} WebMCP ${Number((extended.pillars as { webmcp?: { score?: number } }).webmcp?.score ?? 0)} · MCP ${Number((extended.pillars as { mcp?: { score?: number } }).mcp?.score ?? 0)} · AI SEO ${Number((extended.pillars as { aiSeo?: { score?: number } }).aiSeo?.score ?? 0)}`,
+        agentView: agentText,
+        tokenEstimate,
+        pillars: extended.pillars,
+        runtime: extended.runtime,
+        safety: extended.safety,
+        scope: scope || 'all',
+        privacy: {
+          localOnly: Boolean(localOnly),
+          aiUsed: Boolean(smart),
+          disclosure: localOnly
+            ? 'Local-only mode: SMART/Gemini was not used. The public web scanner still fetches the URL on our servers; use the CLI --local --path workflow for a fully offline workspace scan.'
+            : smart
+              ? 'SMART mode sent derived page context to Google AI services to generate recommendations. Standard and Advanced scans do not call Gemini.'
+              : 'This scan did not call Gemini. Page content was fetched by WebMCP Scan servers to run checks.',
+        },
+      };
       if (smart) {
-        const recsPromise = generateSmartRecommendations(html, checks, url);
+        const recsPromise = generateSmartRecommendations(html, extendedChecks, url);
         const timeoutPromise = new Promise<{ recommendations: SmartRecommendation[]; meta: SmartMeta }>((_, reject) =>
           setTimeout(() => reject(new Error('SMART timeout')), GEMINI_TIMEOUT_MS)
         );
@@ -2286,7 +2356,15 @@ ${scanned.html.slice(0, 4000)}`;
           }
           return { recommendations: [], meta: { status: 'timeout' as const, durationMs: GEMINI_TIMEOUT_MS } };
         });
-        responseBody.smartRecommendations = smartResult.recommendations;
+        responseBody.smartRecommendations = validateSmartRecommendations(
+          smartResult.recommendations,
+          {
+            scope: scope || 'all',
+            checks: extendedChecks,
+            mcpServerHint: extended.discovered.mcpServerHint,
+            webmcpToolsFound: extended.discovered.webmcpTools.length > 0,
+          },
+        );
         responseBody.smartMeta = smartResult.meta;
         console.log('SMART meta:', responseBody.smartMeta);
       }

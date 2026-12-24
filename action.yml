@@ -1,0 +1,54 @@
+name: WebMCP Scanner
+description: Scan a URL or workspace for Browser WebMCP, server-side MCP, and AI SEO. Emits JSON or SARIF and can fail on a score threshold.
+inputs:
+  url:
+    description: Public URL to scan
+    required: false
+  path:
+    description: Local workspace path to scan offline
+    required: false
+    default: '.'
+  scope:
+    description: all | webmcp | mcp | ai-seo
+    required: false
+    default: all
+  runtime:
+    description: Run live Chromium checks when a URL is provided
+    required: false
+    default: 'true'
+  fail-under:
+    description: Fail the job if totalScore is below this number
+    required: false
+    default: ''
+  format:
+    description: json | sarif | text
+    required: false
+    default: sarif
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '22'
+    - name: Install scanner
+      shell: bash
+      run: |
+        npm --prefix "${{ github.action_path }}/packages/scanner-core" install
+        npm --prefix "${{ github.action_path }}/packages/scanner-core" run build
+        if [ "${{ inputs.runtime }}" = "true" ] && [ -n "${{ inputs.url }}" ]; then
+          npx --prefix "${{ github.action_path }}/packages/scanner-core" playwright install --with-deps chromium
+        fi
+    - name: Run scan
+      shell: bash
+      run: |
+        ARGS=(scan --scope "${{ inputs.scope }}" --format "${{ inputs.format }}" --out webmcp-scan.out)
+        if [ -n "${{ inputs.url }}" ]; then
+          ARGS+=(--url "${{ inputs.url }}")
+          if [ "${{ inputs.runtime }}" = "true" ]; then ARGS+=(--runtime); fi
+        else
+          ARGS+=(--path "${{ inputs.path }}" --local)
+        fi
+        if [ -n "${{ inputs.fail-under }}" ]; then
+          ARGS+=(--fail-under "${{ inputs.fail-under }}")
+        fi
+        node "${{ github.action_path }}/packages/scanner-core/dist/cli.js" "${ARGS[@]}"

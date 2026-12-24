@@ -24,13 +24,14 @@ import { ZAIN_BIO, HARUN_BIO, PORTFOLIO_DESCRIPTION } from './data/people';
 import { withUtmParams } from './lib/url';
 import { AlertTriangle, Monitor } from 'lucide-react';
 import { AdminSmartPage } from './components/AdminSmartPage';
+import { CapabilityGuide } from './components/CapabilityGuide';
 
 const VIEW_PATHS = { scan: '', about: '/about', contact: '/contact', privacy: '/privacy', changelog: '/changelog', leaderboard: '/leaderboard', webmcp: '/what-is-webmcp', desktop: '/desktop' } as const;
 const PATH_VIEWS: Record<string, SiteView> = { '': 'scan', '/about': 'about', '/contact': 'contact', '/privacy': 'privacy', '/changelog': 'changelog', '/leaderboard': 'leaderboard', '/what-is-webmcp': 'webmcp', '/desktop': 'desktop' };
 const VIEW_META: Record<SiteView, { title: string; description: string }> = {
   scan: {
     title: 'Free WebMCP SMART Scanner | AI Agent Readiness + Gemini Fix Recommendations',
-    description: 'Free WebMCP SMART scanner with AI-powered Gemini recommendations. Standard, Advanced, and SMART modes check llms.txt, robots.txt, MCP manifest, and AI-agent readiness for ChatGPT, Claude, Perplexity, and Gemini. No signup.',
+    description: 'Free WebMCP Scanner for browser WebMCP, server-side MCP, and AI SEO. Live Chromium runtime checks, local-only privacy mode, safety auditing, CLI, and GitHub Actions. No signup.',
   },
   about: {
     title: 'About WebMCP Compliance | Free AI Readiness Checker & MCP Scanner',
@@ -162,7 +163,7 @@ export default function App() {
     ogUrl.setAttribute('content', canonicalUrl);
   }, [view]);
 
-  const handleScan = async (input: string | string[], options?: { authToken?: string; advanced?: boolean; smart?: boolean; scanType?: ScanType; privateScan?: boolean }) => {
+  const handleScan = async (input: string | string[], options?: { authToken?: string; advanced?: boolean; smart?: boolean; scanType?: ScanType; privateScan?: boolean; scope?: 'all' | 'webmcp' | 'mcp' | 'ai-seo'; runtime?: boolean; localOnly?: boolean }) => {
     setIsLoading(true);
     setError(null);
     setResults([]);
@@ -225,6 +226,9 @@ export default function App() {
               smart: options?.smart ?? false,
               scanType,
               privateScan: options?.privateScan ?? false,
+              scope: options?.scope ?? 'all',
+              runtime: options?.runtime ?? false,
+              localOnly: options?.localOnly ?? false,
             }),
             signal: controller.signal,
           });
@@ -431,7 +435,7 @@ export default function App() {
               Is your website <span className="bg-[#957fef] text-white px-2 py-0.5 sm:px-3 sm:py-1 rounded-lg shadow-sm inline-block mt-1">AI Ready?</span>
             </h1>
             <p className="max-w-2xl mx-auto text-base sm:text-lg text-zinc-600 px-1">
-              Free Standard, Advanced, and SMART scans — SMART adds Gemini AI recommendations with concrete fixes for WebMCP and AI-agent readiness.
+              Free scans for browser WebMCP, server-side MCP, and AI SEO — with optional live Chromium runtime checks and schema-validated SMART fixes.
             </p>
             <p className="text-xs sm:text-sm text-zinc-500">
               by{' '}
@@ -515,6 +519,7 @@ export default function App() {
               </motion.div>
             ))}
           </div>
+          {results.length === 0 && <CapabilityGuide />}
             </motion.div>
           )}
           </AnimatePresence>

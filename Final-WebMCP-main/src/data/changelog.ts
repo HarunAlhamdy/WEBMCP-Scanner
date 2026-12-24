@@ -6,6 +6,17 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: '2.0.0',
+    date: 'Dec 24, 2026',
+    changes: [
+      { type: 'added', text: 'Separate Browser WebMCP, server-side MCP, and AI SEO pillar scores so llms.txt cannot hide missing page tools' },
+      { type: 'added', text: 'Optional live Chromium/Playwright runtime scan for SPA hydration, registerTool, and runtime errors' },
+      { type: 'added', text: 'Prompt-injection and readOnlyHint/destructiveHint/consequentialHint safety auditing' },
+      { type: 'added', text: 'Schema-validated SMART recommendations that avoid inventing files or non-standard properties' },
+      { type: 'added', text: 'Local-only / no-AI mode, cross-platform CLI, and GitHub Actions SARIF output' },
+    ],
+  },
+  {
     version: '1.5.4',
     date: 'Mar 3, 2026',
     changes: [

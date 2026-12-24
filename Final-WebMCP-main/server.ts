@@ -6,6 +6,7 @@ import { fileURLToPath } from 'url';
 import path from 'path';
 import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
+import { analyzeExtensions, mergePillarsWithLegacy } from '@webmcp-scanner/core';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -15,6 +16,11 @@ const ScanRequestSchema = z.object({
   url: z.string().url(),
   authToken: z.string().optional(),
   advanced: z.boolean().optional(),
+  smart: z.boolean().optional(),
+  scope: z.enum(['all', 'webmcp', 'mcp', 'ai-seo']).optional(),
+  runtime: z.boolean().optional(),
+  localOnly: z.boolean().optional(),
+  privateScan: z.boolean().optional(),
 });
 
 interface CheckResult {
@@ -295,7 +301,7 @@ async function checkLlmsTxt(baseUrl: string, authToken?: string): Promise<CheckR
       description: 'Checks for presence of /llms.txt.',
       status: 'fail',
       score: 0,
-      details: '/llms.txt not found. This is crucial for WebMCP compliance.',
+      details: '/llms.txt not found. This affects AI SEO, not browser WebMCP tools.',
     };
   } catch (e) {
     return {
@@ -339,8 +345,8 @@ async function checkMcpManifest(baseUrl: string, html: string, authToken?: strin
   if (found) {
     return {
       id: 'mcp-manifest',
-      name: 'WebMCP Manifest',
-      description: 'Checks for explicit WebMCP manifest or link.',
+      name: 'Server-side MCP manifest',
+      description: 'Checks for a server-side MCP manifest or link.',
       status: 'pass',
       score: 15, // Reduced from 20
       details: details.trim(),
@@ -349,11 +355,11 @@ async function checkMcpManifest(baseUrl: string, html: string, authToken?: strin
 
   return {
     id: 'mcp-manifest',
-    name: 'WebMCP Manifest',
-    description: 'Checks for explicit WebMCP manifest or link.',
+    name: 'Server-side MCP manifest',
+    description: 'Checks for a server-side MCP manifest or link.',
     status: 'fail',
     score: 0,
-    details: 'No WebMCP manifest found (checked <link> and /.well-known/mcp.json).',
+    details: 'No MCP manifest found (checked <link> and /.well-known/mcp.json). This is separate from browser WebMCP.',
   };
 }
 
@@ -826,7 +832,7 @@ async function checkAiSeo(baseUrl: string, html: string, authToken?: string): Pr
   return {
     id: 'ai-seo',
     name: 'AI SEO & Discovery',
-    description: 'Checks for sitemaps, AI manifests, meta descriptions, and AI-specific schema.',
+    description: 'Checks for sitemaps, meta descriptions, and AI-specific schema. Separate from browser WebMCP.',
     status: score >= 12 ? 'pass' : score >= 6 ? 'warn' : 'fail',
     score,
     details: details.join(' '),
@@ -974,7 +980,7 @@ async function startServer() {
   // API Routes
   app.post('/api/scan', async (req, res) => {
     try {
-      const { url, authToken, advanced } = ScanRequestSchema.parse(req.body);
+      const { url, authToken, advanced, scope, runtime, localOnly } = ScanRequestSchema.parse(req.body);
       
       // SSRF Check
       if (!isSafeUrl(url)) {
@@ -1059,14 +1065,34 @@ async function startServer() {
           summary += ` Deep scan checked ${siteHealth.totalPagesScanned} pages.`;
       }
 
-      const response: ScanResponse = {
+      const extra = await analyzeExtensions({
+        url,
+        html,
+        scope,
+        runtime: runtime ?? true,
+        localOnly,
+        authToken,
+      });
+      const merged = mergePillarsWithLegacy(checks as never, extra);
+      const response: ScanResponse & Record<string, unknown> = {
         url,
         totalScore: normalizedScore,
-        checks,
-        summary,
+        checks: merged.checks as CheckResult[],
+        summary: `${summary} WebMCP ${merged.pillars.webmcp.score} · MCP ${merged.pillars.mcp.score} · AI SEO ${merged.pillars.aiSeo.score}`,
         agentView: agentText,
         tokenEstimate,
-        siteHealth
+        siteHealth,
+        pillars: merged.pillars,
+        runtime: merged.runtime,
+        safety: merged.safety,
+        scope: scope || 'all',
+        privacy: {
+          localOnly: Boolean(localOnly),
+          aiUsed: false,
+          disclosure: localOnly
+            ? 'Local-only mode: no AI APIs were called. Use CLI --path for a fully offline workspace scan.'
+            : 'This local server scan did not call Gemini.',
+        },
       };
 
       res.json(response);

@@ -42,6 +42,8 @@ interface SmartRecommendation {
   issue: string;
   suggestedFix: string;
   priority: 'high' | 'medium' | 'low';
+  validated?: boolean;
+  validationNotes?: string[];
 }
 
 interface SmartMeta {
@@ -60,6 +62,14 @@ interface ScanResponse {
   siteHealth?: SiteHealth;
   smartRecommendations?: SmartRecommendation[];
   smartMeta?: SmartMeta;
+  pillars?: {
+    webmcp?: { score: number; summary: string; status: string; name: string };
+    mcp?: { score: number; summary: string; status: string; name: string };
+    aiSeo?: { score: number; summary: string; status: string; name: string };
+  };
+  runtime?: { ran: boolean; reason: string; tools?: { name: string }[]; engine?: string };
+  safety?: { status: string; findings?: { severity: string; message: string; toolName?: string }[] };
+  privacy?: { localOnly: boolean; aiUsed: boolean; disclosure: string };
 }
 
 interface ResultsDashboardProps {
@@ -147,8 +157,8 @@ function getRecommendations(checks: CheckResult[], siteHealth?: SiteHealth) {
         break;
       case 'mcp-manifest':
         recommendations.push({
-          title: 'Implement WebMCP Manifest',
-          description: 'Add a `/.well-known/mcp.json` file or a `<link rel="mcp">` tag. Describe your tools, inputs, and flows so AI agents can discover and call your site.',
+          title: 'Add a server-side MCP manifest only if a server exists',
+          description: 'Publish `/.well-known/mcp.json` or a `<link rel="mcp">` tag only when an MCP server or agent workflow can answer tool calls. This file does not replace browser WebMCP (`document.modelContext` or `toolname` forms).',
           links: [
             { label: 'WebMCP spec (GitHub)', url: 'https://github.com/webmachinelearning/webmcp' },
             { label: 'MCP protocol overview', url: 'https://modelcontextprotocol.io/' },
@@ -570,6 +580,48 @@ export function ResultsDashboard({ data }: ResultsDashboardProps) {
         </div>
       </div>
 
+      {data.pillars && (
+        <div className="grid gap-3 sm:grid-cols-3">
+          {([
+            ['webmcp', data.pillars.webmcp],
+            ['mcp', data.pillars.mcp],
+            ['aiSeo', data.pillars.aiSeo],
+          ] as const).map(([key, pillar]) => (
+            <div key={key} className="rounded-xl border border-zinc-200 bg-white p-4 shadow-sm">
+              <p className="text-xs uppercase tracking-wide text-zinc-500 font-semibold">{pillar?.name || key}</p>
+              <p className="text-3xl font-bold text-zinc-900 mt-1">{pillar?.score ?? '—'}</p>
+              <p className="text-xs text-zinc-600 mt-2 leading-relaxed">{pillar?.summary}</p>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {data.runtime && (
+        <div className={clsx('rounded-xl border p-4 text-sm', data.runtime.ran ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-amber-200 bg-amber-50 text-amber-900')}>
+          <p className="font-semibold">{data.runtime.ran ? 'Live Chromium runtime ran' : 'Live Chromium runtime did not run'}</p>
+          <p className="mt-1">{data.runtime.reason}</p>
+        </div>
+      )}
+
+      {data.safety && (
+        <div className="rounded-xl border border-zinc-200 bg-white p-4">
+          <p className="font-semibold text-zinc-900">Safety audit: {data.safety.status}</p>
+          {(data.safety.findings?.length ?? 0) > 0 ? (
+            <ul className="mt-2 list-disc pl-5 text-sm text-zinc-600 space-y-1">
+              {data.safety.findings!.slice(0, 6).map((finding, i) => (
+                <li key={i}>{finding.toolName ? `${finding.toolName}: ` : ''}{finding.message}</li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-1 text-sm text-zinc-600">No prompt-injection patterns or missing safety hints were found on discovered tools.</p>
+          )}
+        </div>
+      )}
+
+      {data.privacy && (
+        <p className="text-xs text-zinc-500 text-center">{data.privacy.disclosure}</p>
+      )}
+
       {/* Advanced Site Health Overview */}
       {data.siteHealth && <SiteHealthOverview health={data.siteHealth} />}
 
@@ -676,6 +728,9 @@ export function ResultsDashboard({ data }: ResultsDashboardProps) {
                     <pre className="bg-zinc-100 p-3 rounded-md text-[10px] sm:text-xs font-mono overflow-x-auto border border-zinc-200 text-zinc-700 whitespace-pre-wrap">
                       {rec.suggestedFix}
                     </pre>
+                    {rec.validationNotes && rec.validationNotes.length > 0 && (
+                      <p className="text-xs text-amber-700">Schema check: {rec.validationNotes.join(' ')}</p>
+                    )}
                   </li>
                 ))}
               </ul>

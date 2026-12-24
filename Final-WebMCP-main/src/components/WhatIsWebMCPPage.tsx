@@ -22,7 +22,7 @@ export function WhatIsWebMCPPage({ onScanClick }: WhatIsWebMCPPageProps) {
             "name": "What is WebMCP?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "WebMCP (Web Model Context Protocol) is a W3C community standard that enables websites to expose structured tools directly to AI agents through the browser's navigator.modelContext API. Instead of AI agents visually scraping web pages, WebMCP gives them a precise, structured interface — like a remote control for your website. It was jointly developed by Google and Microsoft and entered Chrome DevTrial in Chrome 146."
+              "text": "WebMCP (Web Model Context Protocol) is a browser API that lets websites expose structured tools to in-page AI agents through document.modelContext (navigator.modelContext in earlier Chrome). Instead of scraping, agents call named tools. This is separate from server-side MCP and from AI SEO files such as llms.txt."
             }
           },
           {
@@ -38,7 +38,7 @@ export function WhatIsWebMCPPage({ onScanClick }: WhatIsWebMCPPageProps) {
             "name": "How do I make my website WebMCP-ready?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "To make your website WebMCP-ready, you should: (1) publish a .well-known/webmcp.json manifest describing your site's tools and intents, (2) add toolname and tooldescription attributes to your HTML forms, (3) register tools using the navigator.modelContext imperative API for complex interactions, (4) publish an llms.txt file describing your site for AI crawlers, (5) implement structured data (JSON-LD) for schema.org markup, and (6) ensure your robots.txt allows major AI crawlers like GPTBot and ClaudeBot."
+              "text": "For browser WebMCP: add toolname and tooldescription to agent-facing forms, and register complex tools with document.modelContext.registerTool. For server-side MCP: run an MCP server and publish /.well-known/mcp.json. For AI SEO: publish llms.txt, keep robots.txt open to AI crawlers, and add JSON-LD. These three jobs are scored separately."
             }
           },
           {
