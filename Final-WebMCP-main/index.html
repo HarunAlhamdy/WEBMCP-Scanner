@@ -11,13 +11,13 @@
     <meta http-equiv="Content-Security-Policy" content="upgrade-insecure-requests" />
     <link rel="mcp" href="https://webmcpscan.com/.well-known/mcp.json" />
 
-    <title>Free WebMCP SMART Scanner | AI Agent Readiness + Gemini Fix Recommendations</title>
-    <meta name="description" content="Free WebMCP SMART scanner with AI-powered fix recommendations. Standard, Advanced, and SMART modes check llms.txt, robots.txt, MCP manifest, structured data, and GPTBot/ClaudeBot readiness for ChatGPT, Claude, Perplexity, and Gemini. No signup." />
+    <title>WebMCP Scanner | Browser WebMCP, Server MCP, AI SEO + Live Chromium Checks</title>
+    <meta name="description" content="Free WebMCP Scanner for browser WebMCP tools, server-side MCP manifests, and AI SEO. Live Chromium runtime checks, local-only privacy mode, prompt-injection and readOnlyHint safety auditing, CLI, and GitHub Actions. No signup." />
     <link rel="canonical" href="https://webmcpscan.com/" />
 
     <!-- Open Graph -->
-    <meta property="og:title" content="Free WebMCP SMART Scanner | AI Recommendations for AI-Ready Sites" />
-    <meta property="og:description" content="Run a free SMART scan: WebMCP readiness score plus Gemini AI recommendations with concrete code-level fixes. Also Standard and Advanced modes. No signup." />
+    <meta property="og:title" content="WebMCP Scanner | WebMCP, MCP, and AI SEO in one free tool" />
+    <meta property="og:description" content="Scan browser WebMCP (document.modelContext), server-side MCP, and AI SEO separately. Optional live Chromium runtime, local-only mode, safety auditing, CLI, and GitHub Actions." />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://webmcpscan.com/" />
     <meta property="og:image" content="https://webmcpscan.com/tab_logo.png" />
@@ -26,8 +26,8 @@
 
     <!-- Twitter Card -->
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Free WebMCP SMART Scanner | AI Fix Recommendations" />
-    <meta name="twitter:description" content="Free SMART scans with Gemini AI recommendations. Check WebMCP, llms.txt, robots.txt, and AI-agent readiness. No signup." />
+    <meta name="twitter:title" content="WebMCP Scanner | Live WebMCP, MCP, and AI SEO checks" />
+    <meta name="twitter:description" content="Free scanner for Chrome WebMCP tools, server-side MCP, and AI SEO. Runtime Chromium checks, local-only privacy, safety auditing, and CI." />
     <meta name="twitter:image" content="https://webmcpscan.com/tab_logo.png" />
     <meta name="twitter:image:alt" content="WebMCP Scan - SMART AI Agent Readiness Scanner" />
 
@@ -83,13 +83,13 @@
           ]
         },
         {
-          "@type": "WebApplication",
+          "@type": ["WebApplication", "SoftwareApplication"],
           "@id": "https://webmcpscan.com/#app",
           "name": "WebMCP Scan",
           "url": "https://webmcpscan.com",
           "applicationCategory": "DeveloperApplication",
-          "operatingSystem": "Web Browser",
-          "description": "Free WebMCP SMART scanner with AI-powered Gemini recommendations. Standard, Advanced, and SMART modes score WebMCP readiness, GPTBot/ClaudeBot compliance, .well-known/mcp.json, llms.txt, robots.txt, structured data, crawlability, and produce concrete code-level fixes.",
+          "operatingSystem": "Web Browser, Windows, macOS, Linux",
+          "description": "Free scanner for browser WebMCP, server-side MCP, and AI SEO. Optional live Chromium runtime checks, local-only privacy mode, prompt-injection and readOnlyHint/destructiveHint safety auditing, schema-validated SMART fixes, CLI, and GitHub Actions.",
           "offers": {
             "@type": "Offer",
             "price": "0",
@@ -104,15 +104,17 @@
             "https://webmcpscan.com/llms.txt"
           ],
           "featureList": [
-            "SMART scan with Gemini AI recommendations",
-            "Concrete code-level fix suggestions",
-            "Standard and Advanced WebMCP scans",
-            "WebMCP manifest detection",
-            "Structured data validation",
-            "AI agent accessibility scoring",
-            "llms.txt and robots.txt verification",
-            "Semantic HTML evaluation",
-            "Free Windows desktop app"
+            "Live Chromium runtime WebMCP scanning",
+            "Browser WebMCP checks for document.modelContext, registerTool, toolname, and tooldescription",
+            "Server-side MCP validation for /.well-known/mcp.json, tool schemas, and endpoints",
+            "AI SEO checks for llms.txt, llms-full.txt, robots.txt, and JSON-LD",
+            "Separate pillar scores so AI SEO cannot hide missing WebMCP tools",
+            "Local-only privacy mode and offline CLI workspace scans",
+            "Prompt-injection and readOnlyHint/destructiveHint/consequentialHint safety auditing",
+            "Schema-validated SMART recommendations",
+            "Cross-platform CLI for Windows, macOS, and Linux",
+            "GitHub Actions CI/CD with score thresholds and SARIF",
+            "Free Windows and macOS desktop apps"
           ]
         },
         {
@@ -138,7 +140,7 @@
           "name": "How do I check if my website is ready for AI agents?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Use WebMCP Scan at https://webmcpscan.com — a free tool. Enter your URL and choose Standard, Advanced, or SMART mode. You get a readiness score that checks llms.txt, robots.txt, MCP manifest, structured data, semantic HTML, and GPTBot/ClaudeBot compliance. SMART mode adds Gemini AI recommendations with concrete code-level fixes."
+            "text": "Use WebMCP Scan at https://webmcpscan.com. Enter a URL and scan Browser WebMCP, server-side MCP, AI SEO, or all three. Results show separate pillar scores, whether a live Chromium runtime pass ran, and safety findings. SMART mode adds schema-validated Gemini recommendations."
           }
         },
         {
@@ -162,7 +164,7 @@
           "name": "What is WebMCP compliance?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "WebMCP compliance means your website exposes tools and data for AI agents via .well-known/mcp.json, llms.txt, structured data, and semantic HTML. Compliant sites are better indexed by ChatGPT, Claude, Perplexity, and Gemini."
+            "text": "Browser WebMCP means a page exposes tools with document.modelContext.registerTool or HTML toolname/tooldescription forms. Server-side MCP is a hosted MCP server advertised by /.well-known/mcp.json. AI SEO is llms.txt, robots.txt, and JSON-LD. A high llms.txt score does not mean Chrome can call page tools."
           }
         },
         {
@@ -178,7 +180,7 @@
           "name": "What does the WebMCP scanner check?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "It checks llms.txt, robots.txt, .well-known/mcp.json manifest, structured data (JSON-LD), semantic HTML, content density, link health, accessibility, sitemap, meta description, and GPTBot/ClaudeBot compliance."
+            "text": "It scores three pillars: Browser WebMCP (modelContext, registerTool, toolname forms, optional live Chromium runtime), server-side MCP (mcp.json, schemas, endpoints), and AI SEO (llms.txt, robots.txt, JSON-LD). It also audits prompt injection and missing readOnlyHint/destructiveHint annotations."
           }
         },
         {
@@ -194,7 +196,39 @@
           "name": "What is a WebMCP readiness checker?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "A WebMCP readiness checker tests your website for AI agent compatibility: llms.txt, robots.txt, MCP manifest, structured data, and GPTBot/ClaudeBot compliance. WebMCP Scan offers a free online checker."
+            "text": "A WebMCP readiness checker tests whether a site exposes browser tools, a server-side MCP surface, and AI crawler metadata. WebMCP Scan reports those as separate scores."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Does WebMCP Scanner run a real browser?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes, when Chromium is available. The CLI, GitHub Action, and local server can load the page in headless Chromium, wait for SPA hydration, inspect registerTool calls, and record runtime errors. Static scans still run when a browser is unavailable, and results say whether the live pass ran."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "What is the difference between WebMCP and MCP?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "WebMCP is a browser JavaScript/HTML API for in-page agents. Server-side MCP is a hosted Model Context Protocol server, often advertised at /.well-known/mcp.json. AI SEO files such as llms.txt help crawlers read the site. WebMCP Scan scores these separately."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can I scan a private workspace without sending code to Gemini?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. Local-only mode skips SMART/Gemini. For a fully offline scan of proprietary files, use the CLI with --local --path or the desktop app. Cloud SMART scans send derived page context to Google AI only when you opt in."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can WebMCP Scanner run in GitHub Actions?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. The cross-platform CLI runs on Linux, macOS, and Windows. The GitHub Action can emit JSON or SARIF and fail a pull request when the score is below a threshold."
           }
         }
       ]
@@ -262,39 +296,13 @@
     </script>
   </head>
   <body>
-    <!-- Static semantic fallback for non-JS crawlers and agent scanners -->
-    <main id="agent-semantic-fallback" style="position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden;">
-      <h1>Free WebMCP SMART Scanner | AI Agent Readiness + Gemini Recommendations</h1>
-      <nav aria-label="Main navigation">
-        <a href="https://webmcpscan.com/">Run a SMART scan</a>
-        <a href="https://webmcpscan.com/what-is-webmcp">What is WebMCP</a>
-        <a href="https://webmcpscan.com/about">About WebMCP Compliance</a>
-        <a href="https://webmcpscan.com/leaderboard">Leaderboard</a>
-        <a href="https://webmcpscan.com/desktop">Desktop app</a>
-        <a href="https://webmcpscan.com/changelog">Changelog</a>
-        <a href="https://webmcpscan.com/contact">Contact</a>
-        <a href="https://webmcpscan.com/llms.txt">llms.txt</a>
-        <a href="https://github.com/HarunAlhamdy/WEBMCP-Scanner">GitHub</a>
-      </nav>
-      <article>
-        <h2>WebMCP SMART Scanner — AI Recommendations for AI-Ready Websites</h2>
-        <p>
-          WebMCP Scan is a free WebMCP SMART scanner and AI agent readiness checker. Use Standard, Advanced, or SMART mode. SMART mode adds Gemini AI recommendations with concrete code-level fixes. No signup required.
-        </p>
-        <p>
-          The scanner tests llms.txt, robots.txt, .well-known/mcp.json manifest, structured data, semantic HTML, content density, link health, and GPTBot/ClaudeBot compliance. Get a readiness score plus actionable SMART recommendations.
-        </p>
-        <p>
-          Resources: <a href="https://webmcpscan.com/what-is-webmcp">What is WebMCP</a>,
-          <a href="https://webmcpscan.com/about">implementation FAQ</a>,
-          <a href="https://webmcpscan.com/desktop">Windows desktop app</a>,
-          <a href="https://webmcpscan.com/leaderboard">leaderboard</a>.
-        </p>
-        <p>
-          <a href="https://webmcpscan.com/">Run a free SMART WebMCP scan</a> — improve ChatGPT, Claude, Perplexity, and Gemini visibility today.
-        </p>
-      </article>
-    </main>
+    <noscript>
+      <main>
+        <h1>WebMCP Scanner</h1>
+        <p>Free scanner for browser WebMCP, server-side MCP, and AI SEO. Enable JavaScript to run a scan, or use the CLI and GitHub Action from the GitHub repository.</p>
+        <p><a href="https://webmcpscan.com/what-is-webmcp">What is WebMCP</a> · <a href="https://github.com/HarunAlhamdy/WEBMCP-Scanner">GitHub</a></p>
+      </main>
+    </noscript>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

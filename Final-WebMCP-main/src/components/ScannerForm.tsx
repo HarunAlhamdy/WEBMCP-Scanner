@@ -45,7 +45,7 @@ function statusForElapsed(
 }
 
 interface ScannerFormProps {
-  onScan: (url: string | string[], options?: { authToken?: string; advanced?: boolean; smart?: boolean; privateScan?: boolean }) => void;
+  onScan: (url: string | string[], options?: { authToken?: string; advanced?: boolean; smart?: boolean; privateScan?: boolean; scope?: 'all' | 'webmcp' | 'mcp' | 'ai-seo'; runtime?: boolean; localOnly?: boolean }) => void;
   isLoading: boolean;
   onDesktopClick?: () => void;
 }
@@ -58,6 +58,9 @@ export function ScannerForm({ onScan, isLoading, onDesktopClick }: ScannerFormPr
   const [mode, setMode] = useState<'standard' | 'advanced' | 'smart'>('standard');
   const [authToken, setAuthToken] = useState('');
   const [privateScan, setPrivateScan] = useState(false);
+  const [scope, setScope] = useState<'all' | 'webmcp' | 'mcp' | 'ai-seo'>('all');
+  const [runtime, setRuntime] = useState(true);
+  const [localOnly, setLocalOnly] = useState(false);
   const [loadProgress, setLoadProgress] = useState(0);
   const [loadStatus, setLoadStatus] = useState('');
   const loadStartRef = useRef<number | null>(null);
@@ -101,12 +104,13 @@ export function ScannerForm({ onScan, isLoading, onDesktopClick }: ScannerFormPr
     e.preventDefault();
     if (!url) return;
 
+    const effectiveSmart = mode === 'smart' && !localOnly;
     const options =
-      mode === 'smart'
-        ? { authToken, advanced: true, smart: true, scanType: 'smart' as const, privateScan }
+      effectiveSmart
+        ? { authToken, advanced: true, smart: true, scanType: 'smart' as const, privateScan: privateScan || localOnly, scope, runtime, localOnly }
         : mode === 'advanced'
-          ? { authToken, advanced: true, smart: false, scanType: 'advanced' as const, privateScan }
-          : { authToken, advanced: false, smart: false, scanType: 'regular' as const, privateScan };
+          ? { authToken, advanced: true, smart: false, scanType: 'advanced' as const, privateScan: privateScan || localOnly, scope, runtime, localOnly }
+          : { authToken, advanced: false, smart: false, scanType: 'regular' as const, privateScan: privateScan || localOnly, scope, runtime, localOnly };
 
     if (!url.match(/^https?:\/\//i)) {
       if (protocolChoice === 'both') {
@@ -214,6 +218,7 @@ export function ScannerForm({ onScan, isLoading, onDesktopClick }: ScannerFormPr
             </button>
             <button
               onClick={() => setMode('smart')}
+              disabled={localOnly}
               className={clsx(
                 "px-4 sm:px-6 py-1.5 sm:py-2 rounded-full text-xs sm:text-sm font-medium transition-all relative z-10 flex items-center gap-1.5 sm:gap-2",
                 mode === 'smart'
@@ -389,6 +394,54 @@ export function ScannerForm({ onScan, isLoading, onDesktopClick }: ScannerFormPr
               </p>
             )}
           </div>
+
+          <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2">
+            {([
+              ['all', 'All pillars'],
+              ['webmcp', 'WebMCP'],
+              ['mcp', 'Server MCP'],
+              ['ai-seo', 'AI SEO'],
+            ] as const).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setScope(id)}
+                className={clsx(
+                  'px-3 py-1.5 rounded-md text-xs font-medium border',
+                  scope === id ? 'bg-zinc-900 text-white border-zinc-900' : 'bg-white text-zinc-600 border-zinc-200',
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          <label className="flex items-center gap-2 cursor-pointer text-sm text-zinc-600">
+            <input
+              type="checkbox"
+              checked={runtime}
+              onChange={(e) => setRuntime(e.target.checked)}
+              className="rounded border-zinc-300 text-[#957fef] focus:ring-[#957fef]"
+            />
+            <span>Live Chromium runtime pass (SPA hydration, registerTool, runtime errors)</span>
+          </label>
+
+          <label className="flex items-center gap-2 cursor-pointer text-sm text-zinc-600">
+            <input
+              type="checkbox"
+              checked={localOnly}
+              onChange={(e) => {
+                const next = e.target.checked;
+                setLocalOnly(next);
+                if (next) {
+                  setPrivateScan(true);
+                  if (mode === 'smart') setMode('advanced');
+                }
+              }}
+              className="rounded border-zinc-300 text-[#957fef] focus:ring-[#957fef]"
+            />
+            <span>Local-only / no AI — skip Gemini SMART. For fully offline files, use the CLI or desktop app.</span>
+          </label>
 
           {/* Private scan */}
           <label className="flex items-center gap-2 cursor-pointer text-sm text-zinc-600">

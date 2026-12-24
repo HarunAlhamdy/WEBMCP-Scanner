@@ -9,7 +9,13 @@ const NOTES: Record<string, string> = {
   'llms-txt':
     'Pass: a public /llms.txt in markdown with site purpose, important URLs, and API docs. Fail fix: add that file at the site root and link key pages. Do not invent a CMS plugin.',
   'mcp-manifest':
-    'Pass: /.well-known/mcp.json or <link rel="mcp" href="..."> describing tools, inputs, and flows. Fail fix: publish a small manifest that matches real pages. Do not claim tools the site does not have.',
+    'Pass: /.well-known/mcp.json or <link rel="mcp" href="..."> describing a live MCP server. Fail fix: add the file only if an MCP server exists. Do not treat mcp.json as browser WebMCP.',
+  'webmcp-declarative':
+    'Pass: forms use toolname and tooldescription. Fail fix: annotate agent-facing forms. llms.txt does not replace this.',
+  'webmcp-imperative':
+    'Pass: page scripts call document.modelContext.registerTool or navigator.modelContext.registerTool. Fail fix: register tools after feature detection.',
+  'tool-safety':
+    'Pass: tool descriptions are plain actions and mutating tools set readOnlyHint/destructiveHint or consequentialHint. Fail fix: remove injectable instructions and add safety annotations.',
   robots:
     'Pass: /robots.txt is reachable and does not Disallow: / for GPTBot, ClaudeBot, or PerplexityBot if AI access is wanted. Fail fix: add User-agent rules that allow those bots on public pages.',
   'semantic-html':

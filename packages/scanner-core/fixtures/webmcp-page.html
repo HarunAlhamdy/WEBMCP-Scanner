@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <title>Fixture shop</title>
+    <meta name="description" content="Fixture page for WebMCP scanner tests." />
+  </head>
+  <body>
+    <main>
+      <h1>Fixture shop</h1>
+      <form toolname="searchProducts" tooldescription="Search the product catalog by keyword.">
+        <label for="q">Query</label>
+        <input id="q" name="q" toolparamdescription="Product search keywords" />
+        <button type="submit">Search</button>
+      </form>
+    </main>
+    <script>
+      const modelContext = document.modelContext || navigator.modelContext;
+      if (modelContext) {
+        modelContext.registerTool({
+          name: 'getOrderStatus',
+          description: 'Look up order status by order id.',
+          inputSchema: { type: 'object', properties: { orderId: { type: 'string' } }, required: ['orderId'] },
+          annotations: { readOnlyHint: true, idempotentHint: true },
+          execute: async ({ orderId }) => ({ orderId, status: 'shipped' }),
+        });
+      }
+    </script>
+  </body>
+</html>

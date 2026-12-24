@@ -1,7 +1,7 @@
 {
   "name": "functions",
   "scripts": {
-    "build": "tsc",
+    "build": "npm --prefix ../packages/scanner-core install && npm --prefix ../packages/scanner-core run build && node scripts/copy-core.js && tsc",
     "lint": "echo 'No lint'",
     "serve": "npm run build && firebase emulators:start --only functions",
     "shell": "npm run build && firebase functions:shell",
