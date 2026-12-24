@@ -49,7 +49,7 @@ export function recordSponsorClick(sponsorId: string): void {
   }
 }
 
-/** Returns App Check token for SMART scans, or null if App Check is not configured. */
+/** Returns App Check token for SMART scans, or null if App Check is not configured or token fetch fails. */
 export async function getAppCheckToken(forceRefresh: boolean = false): Promise<string | null> {
   if (!appCheck) return null;
   try {

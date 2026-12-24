@@ -1,6 +1,6 @@
 ﻿# WebMCP Scanner — Project Context
 
-**Last updated:** 2026-12-15  
+**Last updated:** 2026-12-20  
 **Live site:** https://www.webmcpscan.com (also https://webmcpscan.com)  
 **Hosting fallback:** https://webmcpscan-8b14c.web.app  
 **GitHub:** https://github.com/HarunAlhamdy/WEBMCP-Scanner  
@@ -108,7 +108,7 @@ Calling `move_agent_to_root` to another folder tends to **interrupt the chat**. 
 
 SMART quota increments on **successful** scans. Message: `SMART scan limit: 2 per day. Resets at midnight.`
 
-App Check can be skipped for SMART when `SKIP_APPCHECK_FOR_SMART=true` (used when reCAPTCHA/App Check was failing).
+App Check can be skipped for SMART when `SKIP_APPCHECK_FOR_SMART=true` (used when reCAPTCHA/App Check was failing). Production currently skips App Check on the API. The `webmcpscan` web app has no reCAPTCHA site secret registered, and hosting builds have shipped without `VITE_RECAPTCHA_SITE_KEY`. The frontend should attach an App Check token when it can get one, then let the API accept or reject the SMART request.
 
 ### Desktop installer distribution
 
@@ -189,7 +189,7 @@ Frontend uses `VITE_*` as needed (`VITE_SKIP_APPCHECK`, desktop flags, Firebase 
 
 - [ ] **Keep Vertex native on `webmcpscan` long-term** (optional): enable models/quota on webmcpscan itself so we don’t depend on `andventure-map` forever.
 - [ ] **Gemini billing / prepaid** — Developer API fallback may still 402 if key empty; monitor Vertex spend.
-- [ ] **App Check** — currently skipped for SMART in places; re-enable when reCAPTCHA is stable.
+- [ ] **App Check** — API currently skips SMART App Check (`SKIP_APPCHECK_FOR_SMART=true`). Re-enable only after registering a `webmcpscan` reCAPTCHA v3 key, baking `VITE_RECAPTCHA_SITE_KEY` into the hosting build, and confirming tokens verify.
 - [ ] **Gumroad desktop paid flow** — paused; decide whether free forever or re-enable `$9` path.
 - [ ] **Desktop Flutter nav** — lightly tightened; larger NavigationRail redesign optional.
 - [ ] **Repo hygiene** — production sources live in multiple folders; GitHub `WEBMCP-Scanner` is an older snapshot. Consider syncing `Final-WebMCP-main` + `webmcp-firebase/functions` into GitHub regularly (without secrets).
