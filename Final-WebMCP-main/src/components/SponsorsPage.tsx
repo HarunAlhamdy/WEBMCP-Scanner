@@ -316,13 +316,13 @@ export default function SponsorsPage() {
         </p>
 
         <div className="mt-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div className="flex items-center gap-4">
+          <div className="flex min-w-0 flex-col items-start gap-3 sm:flex-row sm:items-center sm:gap-4">
             <SponsorLogo
               src={FEATURED.logo}
               name={FEATURED.name}
-              className="h-12 w-auto object-contain"
+              className="h-12 w-auto shrink-0 object-contain"
             />
-            <div>
+            <div className="min-w-0">
               <h2
                 id="featured-title"
                 className="text-2xl font-bold tracking-tight"
@@ -419,15 +419,15 @@ export default function SponsorsPage() {
         </p>
 
         <div className="mt-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <div className="flex h-14 items-center rounded-lg bg-zinc-900 px-4 text-white">
+          <div className="flex min-w-0 flex-col items-start gap-3 sm:flex-row sm:items-center sm:gap-4">
+            <div className="flex h-14 shrink-0 items-center rounded-lg bg-zinc-900 px-4 text-white">
               <SponsorLogo
                 src={SECOND.logo}
                 name={SECOND.name}
                 className="h-8 w-auto object-contain"
               />
             </div>
-            <div>
+            <div className="min-w-0">
               <h2 id="second-title" className="text-2xl font-bold tracking-tight">
                 {SECOND.name}
               </h2>
