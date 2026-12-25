@@ -25,9 +25,10 @@ import { withUtmParams } from './lib/url';
 import { AlertTriangle, Monitor } from 'lucide-react';
 import { AdminSmartPage } from './components/AdminSmartPage';
 import { CapabilityGuide } from './components/CapabilityGuide';
+import SponsorsPage from './components/SponsorsPage';
 
-const VIEW_PATHS = { scan: '', about: '/about', contact: '/contact', privacy: '/privacy', changelog: '/changelog', leaderboard: '/leaderboard', webmcp: '/what-is-webmcp', desktop: '/desktop' } as const;
-const PATH_VIEWS: Record<string, SiteView> = { '': 'scan', '/about': 'about', '/contact': 'contact', '/privacy': 'privacy', '/changelog': 'changelog', '/leaderboard': 'leaderboard', '/what-is-webmcp': 'webmcp', '/desktop': 'desktop' };
+const VIEW_PATHS = { scan: '', about: '/about', contact: '/contact', privacy: '/privacy', changelog: '/changelog', sponsors: '/sponsors', leaderboard: '/leaderboard', webmcp: '/what-is-webmcp', desktop: '/desktop' } as const;
+const PATH_VIEWS: Record<string, SiteView> = { '': 'scan', '/about': 'about', '/contact': 'contact', '/privacy': 'privacy', '/changelog': 'changelog', '/sponsors': 'sponsors', '/leaderboard': 'leaderboard', '/what-is-webmcp': 'webmcp', '/desktop': 'desktop' };
 const VIEW_META: Record<SiteView, { title: string; description: string }> = {
   scan: {
     title: 'Free WebMCP SMART Scanner | AI Agent Readiness + Gemini Fix Recommendations',
@@ -48,6 +49,10 @@ const VIEW_META: Record<SiteView, { title: string; description: string }> = {
   changelog: {
     title: 'WebMCP Scanner Changelog | New Features, AI Readiness Updates',
     description: 'WebMCP Scan changelog. New checks, scoring updates, llms.txt, robots.txt, structured data improvements. Free AI agent readiness scanner updates.',
+  },
+  sponsors: {
+    title: 'Sponsors | WebMCP Scan - Free IT and AI Maturity Assessment for Small Business',
+    description: 'Meet the sponsors behind WebMCP Scan: ITSGovernance, 128 guided self-assessments for IT, cybersecurity and AI, with one full assessment free, and BZB Digital, applied AI consulting.',
   },
   leaderboard: {
     title: 'Top AI-Ready Websites | WebMCP Scanner Leaderboard',
@@ -130,6 +135,7 @@ export default function App() {
   }, [view]);
 
   useEffect(() => {
+    if (view === 'sponsors') return;
     const meta = VIEW_META[view];
     const rawBase = (import.meta.env.BASE_URL ?? '/').replace(/\/$/, '') || '';
     const base = rawBase === '' || rawBase === '/' ? '' : rawBase;
@@ -366,6 +372,16 @@ export default function App() {
             >
               <ChangelogPage />
             </motion.div>
+          ) : view === 'sponsors' ? (
+            <motion.div
+              key="sponsors"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.2 }}
+            >
+              <SponsorsPage />
+            </motion.div>
           ) : view === 'privacy' ? (
             <motion.div
               key="privacy"
@@ -531,6 +547,12 @@ export default function App() {
       {SHOW_ADVERTISERS && <AdvertisersPanel />}
       {/* Fixed sponsors footer */}
       <footer className="fixed bottom-0 left-0 right-0 border-t border-zinc-200 bg-zinc-900 print:hidden z-10" style={{ height: '52px' }}>
+        <a
+          href="/sponsors"
+          className="absolute left-2 top-1/2 z-10 -translate-y-1/2 rounded bg-zinc-900/90 px-2 py-1 text-xs font-medium text-white hover:text-[#957fef]"
+        >
+          Sponsors
+        </a>
         <div
           style={{ overflow: 'hidden', width: '100%', height: '100%', display: 'flex', alignItems: 'center' }}
           onMouseEnter={() => { isPausedRef.current = true; }}
