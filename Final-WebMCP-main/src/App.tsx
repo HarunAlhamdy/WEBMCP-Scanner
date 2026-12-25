@@ -31,8 +31,8 @@ const VIEW_PATHS = { scan: '', about: '/about', contact: '/contact', privacy: '/
 const PATH_VIEWS: Record<string, SiteView> = { '': 'scan', '/about': 'about', '/contact': 'contact', '/privacy': 'privacy', '/changelog': 'changelog', '/sponsors': 'sponsors', '/leaderboard': 'leaderboard', '/what-is-webmcp': 'webmcp', '/desktop': 'desktop' };
 const VIEW_META: Record<SiteView, { title: string; description: string }> = {
   scan: {
-    title: 'Free WebMCP SMART Scanner | AI Agent Readiness + Gemini Fix Recommendations',
-    description: 'Free WebMCP Scanner for browser WebMCP, server-side MCP, and AI SEO. Live Chromium runtime checks, local-only privacy mode, safety auditing, CLI, and GitHub Actions. No signup.',
+    title: 'WebMCP Checker | Free Online WebMCP Test & Validator',
+    description: 'Free WebMCP checker to test and validate your site online. Check browser WebMCP, run an MCP test, and review AI SEO. No signup.',
   },
   about: {
     title: 'About WebMCP Compliance | Free AI Readiness Checker & MCP Scanner',
@@ -448,10 +448,10 @@ export default function App() {
               <StatsCounter scansToAdd={totalScansCompleted} />
             </div>
             <h1 className="text-2xl sm:text-4xl md:text-5xl lg:text-6xl font-bold tracking-tight text-zinc-900 leading-tight">
-              Is your website <span className="bg-[#957fef] text-white px-2 py-0.5 sm:px-3 sm:py-1 rounded-lg shadow-sm inline-block mt-1">AI Ready?</span>
+              Free WebMCP checker: is your website <span className="bg-[#957fef] text-white px-2 py-0.5 sm:px-3 sm:py-1 rounded-lg shadow-sm inline-block mt-1">AI Ready?</span>
             </h1>
             <p className="max-w-2xl mx-auto text-base sm:text-lg text-zinc-600 px-1">
-              Free scans for browser WebMCP, server-side MCP, and AI SEO — with optional live Chromium runtime checks and schema-validated SMART fixes.
+              Test and validate WebMCP online. Free checks for browser WebMCP, an MCP test, and AI SEO — with optional live Chromium runtime checks and schema-validated SMART fixes.
             </p>
             <p className="text-xs sm:text-sm text-zinc-500">
               by{' '}

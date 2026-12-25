@@ -3,10 +3,10 @@ export function CapabilityGuide() {
     <section className="max-w-4xl mx-auto mt-8 mb-16 space-y-8 text-left" aria-labelledby="capabilities-heading">
       <div>
         <h2 id="capabilities-heading" className="text-2xl font-bold text-zinc-900 mb-3">
-          WebMCP, server-side MCP, and AI SEO are scored separately
+          WebMCP checker, MCP test, and AI SEO are scored separately
         </h2>
         <p className="text-zinc-600 leading-relaxed">
-          WebMCP Scan checks three different jobs. A strong <code className="font-mono text-sm">llms.txt</code> score
+          Use this WebMCP checker to test and validate a site online. WebMCP Scan checks three different jobs. A strong <code className="font-mono text-sm">llms.txt</code> score
           helps AI crawlers read the site. It does not mean Chrome can call page tools. Use the pillar scores to see
           which job is actually done.
         </p>

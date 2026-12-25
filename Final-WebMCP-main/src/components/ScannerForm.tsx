@@ -481,7 +481,7 @@ export function ScannerForm({ onScan, isLoading, onDesktopClick }: ScannerFormPr
         </form>
 
         <p className="mt-3 text-center text-xs sm:text-sm text-zinc-500 px-1">
-          Checks for WebMCP compliance, AI-readiness, and semantic structure.
+          WebMCP check, MCP test, and AI SEO validation for any public URL.
           <span className="ml-1 text-xs opacity-75">Rate limit: 10 scans per 15 minutes.</span>
         </p>
       </div>

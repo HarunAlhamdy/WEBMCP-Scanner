@@ -56,6 +56,14 @@ const FAQ_SCHEMA = {
         "@type": "Answer",
         "text": "Open https://webmcpscan.com, choose SMART Scan, enter your URL, and review the Gemini recommendations in the results. For deeper local use, download the free Windows app at https://webmcpscan.com/desktop."
       }
+    },
+    {
+      "@type": "Question",
+      "name": "What is a WebMCP checker?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "A WebMCP checker tests whether a site exposes browser WebMCP tools and related MCP and AI SEO signals. WebMCP Scan is a free online WebMCP checker, tester, and validator at https://webmcpscan.com."
+      }
     }
   ]
 };
@@ -82,6 +90,10 @@ const FAQ_ITEMS = [
       {
         q: 'How do I get AI recommendations for fixes?',
         a: 'Choose SMART Scan on the home page, enter your URL, and review the Gemini suggestions in the results. The Windows desktop app also supports SMART for local workflows.',
+      },
+      {
+        q: 'What is a WebMCP checker?',
+        a: 'A WebMCP checker tests whether a site exposes browser WebMCP tools and related MCP and AI SEO signals. WebMCP Scan is a free online WebMCP checker, tester, and validator.',
       },
     ],
   },
