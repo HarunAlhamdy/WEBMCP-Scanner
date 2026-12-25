@@ -31,6 +31,7 @@ Full briefing: https://webmcpscan.com/llms-full.txt
 - [About & FAQ](https://webmcpscan.com/about)
 - [Desktop apps](https://webmcpscan.com/desktop)
 - [Privacy](https://webmcpscan.com/privacy)
+- [Sponsors](https://webmcpscan.com/sponsors): Organizations that support WebMCP Scan, featuring ITSGovernance.
 - [llms-full.txt](https://webmcpscan.com/llms-full.txt)
 - [Sitemap](https://webmcpscan.com/sitemap.xml)
 

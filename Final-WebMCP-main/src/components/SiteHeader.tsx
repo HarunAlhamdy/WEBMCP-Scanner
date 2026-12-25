@@ -10,6 +10,7 @@ import {
   BookOpen,
   ClipboardCheck,
   ClipboardList,
+  Handshake,
   Lightbulb,
   ListTodo,
   Mail,
@@ -30,6 +31,7 @@ export type SiteView =
   | 'contact'
   | 'privacy'
   | 'changelog'
+  | 'sponsors'
   | 'leaderboard'
   | 'webmcp'
   | 'desktop';
@@ -55,6 +57,7 @@ const SECONDARY: NavItem[] = [
   { id: 'contact', label: 'Contact', Icon: Mail, view: 'contact' },
   { id: 'privacy', label: 'Privacy', Icon: Shield, view: 'privacy' },
   { id: 'changelog', label: 'Changelog', Icon: ListTodo, view: 'changelog' },
+  { id: 'sponsors', label: 'Sponsors', Icon: Handshake, view: 'sponsors' },
 ];
 
 const EXTERNAL: NavItem[] = [
