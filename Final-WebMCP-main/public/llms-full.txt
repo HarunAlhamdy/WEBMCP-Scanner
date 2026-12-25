@@ -1,6 +1,6 @@
 # WebMCP Scan full briefing
 
-WebMCP Scan (https://webmcpscan.com) is a free scanner for three different agent-readiness jobs. They are scored separately so a high llms.txt score cannot hide missing browser tools.
+WebMCP Scan (https://webmcpscan.com) is a free online WebMCP checker, tester, and validator for three different agent-readiness jobs. They are scored separately so a high llms.txt score cannot hide missing browser tools. Use it to check WebMCP, run a WebMCP test, and run an MCP test online.
 
 ## Browser WebMCP
 
